@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>边坡稳定分析与计算书生成工具（离线单文件）</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --panel2:#f8fafc; --line:#d7dee8; --text:#1f2937;
+  --muted:#64748b; --primary:#1d4ed8; --primary2:#2563eb; --accent:#0f766e;
+  --danger:#b91c1c; --warn:#b45309; --ok:#15803d; --slip:#ea580c; --water:#0284c7;
+  --anchor:#16a34a; --load:#dc2626; --shadow:0 1px 3px rgba(15,23,42,.08);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 "Segoe UI","Microsoft YaHei",Arial,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:5px;padding:5px 10px}
+button:hover{background:#eef2ff;border-color:#93c5fd}
+button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+button.primary:hover{background:var(--primary2)}
+button.danger{background:#fff;border-color:#fca5a5;color:var(--danger)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.app{display:flex;flex-direction:column;height:100vh}
+header{background:linear-gradient(90deg,#132e5c,#1e4fa0);color:#fff;padding:8px 14px;display:flex;align-items:center;gap:14px;flex:0 0 auto}
+header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.3px}
+header .sub{font-size:11px;opacity:.82}
+header .spacer{flex:1}
+.badge{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);padding:2px 8px;border-radius:12px;font-size:11px}
+.disclaimer{background:#fff7ed;border-bottom:1px solid #fed7aa;color:#9a3412;padding:6px 14px;font-size:12px;font-weight:600;flex:0 0 auto;display:flex;gap:8px;align-items:center}
+.disclaimer .dot{width:8px;height:8px;border-radius:50%;background:#ea580c;box-shadow:0 0 0 3px #fed7aa}
+.toolbar{background:var(--panel);border-bottom:1px solid var(--line);padding:6px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:0 0 auto;box-shadow:var(--shadow)}
+.toolsep{width:1px;height:22px;background:var(--line);margin:0 3px}
+.toolbar label{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+.toolbar select,.toolbar input{padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.main{flex:1;display:grid;grid-template-columns:246px minmax(0,1fr) 324px;min-height:0}
+.left,.right{background:var(--panel);overflow:auto;min-height:0}
+.left{border-right:1px solid var(--line)}
+.right{border-left:1px solid var(--line)}
+.center{position:relative;background:#eef2f7;min-width:0;min-height:0;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.panel-title{position:sticky;top:0;background:var(--panel2);border-bottom:1px solid var(--line);padding:8px 10px;font-weight:600;font-size:12px;color:#334155;z-index:2;display:flex;justify-content:space-between;align-items:center}
+.panel-body{padding:8px 10px}
+.tree{list-style:none;margin:0;padding:4px 0}
+.tree li{margin:1px 0}
+.tree .folder{font-weight:600;color:#334155;padding:4px 4px;background:#f1f5f9;border-radius:4px;cursor:pointer}
+.tree .item{padding:3px 6px 3px 18px;border-radius:4px;cursor:pointer;display:flex;justify-content:space-between;gap:6px}
+.tree .item:hover{background:#e0e7ff}
+.tree .item.active{background:#dbeafe;color:#1e40af;font-weight:600}
+.tree .small{font-size:11px;color:var(--muted)}
+.result-pill{padding:0 5px;border-radius:9px;font-size:10px;font-weight:700}
+.ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.bad{background:#fee2e2;color:#991b1b}
+.tabs{display:flex;border-bottom:1px solid var(--line);background:var(--panel2);position:sticky;top:0;z-index:3}
+.tab-btn{flex:1;border:0;border-bottom:2px solid transparent;background:transparent;padding:8px 3px;font-size:12px;color:var(--muted);border-radius:0}
+.tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;background:#fff}
+.tab-pane{display:none;padding:9px 10px}
+.tab-pane.active{display:block}
+.field{margin-bottom:9px}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+.field input,.field select,.field textarea{width:100%;padding:5px 6px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{border:1px solid var(--line);padding:3px 4px;text-align:center}
+th{background:#eef2f7;color:#334155;font-weight:600;position:sticky;top:0}
+td input,td select{width:100%;min-width:42px;border:1px solid transparent;background:transparent;padding:2px;border-radius:3px}
+td input:focus,td select:focus{border-color:#93c5fd;background:#fff}
+.row-actions{display:flex;gap:4px;margin-top:6px}
+.note{font-size:11px;color:var(--muted);background:#f8fafc;border-left:3px solid #cbd5e1;padding:5px 7px;margin:6px 0}
+.hint{font-size:11px;color:var(--muted)}
+.section{margin-bottom:12px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.section h3{margin:0;background:#f1f5f9;padding:6px 8px;font-size:12px;font-weight:600}
+.section .inner{padding:7px 8px}
+.canvas-tools{position:absolute;left:10px;top:10px;display:flex;gap:5px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:6px;padding:4px;box-shadow:var(--shadow)}
+.canvas-tools button{padding:3px 7px;font-size:11px}
+.canvas-tools button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.canvas-info{position:absolute;right:10px;top:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;box-shadow:var(--shadow)}
+.legend{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:11px;box-shadow:var(--shadow);max-width:240px}
+.legend .key{display:inline-flex;align-items:center;gap:4px;margin-right:8px;white-space:nowrap}
+.legend i{width:11px;height:11px;display:inline-block;border-radius:2px;border:1px solid rgba(0,0,0,.2)}
+.progress{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;background:rgba(17,24,39,.9);color:#fff;padding:6px 10px;border-radius:6px;font-size:11px;display:none;min-width:260px;text-align:center}
+.footer{height:190px;flex:0 0 auto;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0}
+.summary{padding:8px 10px;border-right:1px solid var(--line);overflow:auto}
+.summary .big{font-size:30px;font-weight:700;line-height:1.1}
+.summary .label{font-size:11px;color:var(--muted)}
+.summary .kv{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0}
+.results{min-width:0;display:flex;flex-direction:column}
+.result-tabs{display:flex;border-bottom:1px solid var(--line);background:var(--panel2)}
+.result-tabs button{border:0;border-bottom:2px solid transparent;background:transparent;border-radius:0;padding:6px 12px;font-size:11px;color:var(--muted)}
+.result-tabs button.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;background:#fff}
+.result-content{flex:1;overflow:auto;padding:6px 10px}
+.toast{position:fixed;right:16px;bottom:16px;background:#111827;color:#fff;padding:9px 13px;border-radius:6px;font-size:12px;z-index:99;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none}
+.layer-row{display:grid;grid-template-columns:1fr 92px;gap:4px;align-items:center;font-size:11px;padding:2px 0}
+.entity-row{display:grid;grid-template-columns:1fr 96px;gap:4px;align-items:center;font-size:11px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.entity-row select{padding:2px;border:1px solid var(--line);border-radius:3px;background:#fff}
+.draw-hint{position:absolute;left:10px;top:46px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:11px;color:#6d28d9;box-shadow:var(--shadow);display:none}
+.cond{border:1px solid var(--line);border-radius:5px;padding:5px 6px;margin-bottom:5px;background:#fff}
+.cond .head{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.cond label{font-size:11px;margin-right:7px;white-space:nowrap}
+.disabled-placeholder{opacity:.55;pointer-events:none}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:80}
+.modal .box{background:#fff;width:min(760px,92vw);max-height:86vh;overflow:auto;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.modal .box h3{margin:0;padding:10px 14px;border-bottom:1px solid var(--line)}
+.modal .box .body{padding:12px 14px}
+@media(max-width:1180px){
+  .main{grid-template-columns:210px minmax(0,1fr)}
+  .right{position:absolute;right:0;top:0;bottom:0;width:310px;z-index:20;transform:translateX(100%);transition:.2s;box-shadow:-6px 0 20px rgba(0,0,0,.12)}
+  .right.open{transform:translateX(0)}
+  .footer{grid-template-columns:240px minmax(0,1fr)}
+}
+@media(max-width:760px){
+  header{flex-wrap:wrap}
+  .main{grid-template-columns:1fr}
+  .left{display:none}
+  .right{width:88vw}
+  .footer{height:160px;grid-template-columns:1fr}
+  .summary{border-right:0;border-bottom:1px solid var(--line);padding:5px 8px}
+  .summary .big{font-size:22px}
+  .toolbar{gap:4px}
+  .toolsep{display:none}
+}
+@media print{
+  body{overflow:visible;background:#fff}
+  header,.disclaimer,.toolbar,.left,.right,.footer,.canvas-tools,.canvas-info,.legend,.progress{display:none!important}
+  .main{display:block}.center{height:100vh}
+}
+
+/* ============ 公众号名片 ============ */
+.wx-follow{flex:0 0 auto;background:linear-gradient(120deg,#0f4c81 0%,#0d8577 100%);color:#fff;border-top:1px solid rgba(255,255,255,.14);box-shadow:0 -2px 10px rgba(8,26,50,.12)}
+.wx-follow-card{display:flex;align-items:center;gap:14px;padding:8px 16px;min-height:78px}
+.wx-follow-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:12px;object-fit:cover;border:2px solid rgba(255,255,255,.55);background:#fff}
+.wx-follow-main{flex:1;min-width:180px}
+.wx-follow-main h3{font-size:14px;letter-spacing:.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;color:#fff;font-weight:700}
+.wx-follow-tag{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);font-size:10.5px;font-weight:600}
+.wx-follow-main p{margin:3px 0 0;font-size:11.5px;line-height:1.55;color:rgba(234,244,255,.92)}
+.wx-follow-main .wx-sub{margin-top:2px;font-size:10.5px;color:rgba(220,238,255,.76)}
+.wx-follow-qrwrap{display:flex;flex-direction:column;align-items:center;gap:2px;flex:0 0 64px;background:transparent;border:0;padding:0;border-radius:8px;color:#fff;cursor:zoom-in}
+.wx-follow-qrwrap:hover{background:transparent;border:0}
+.wx-follow-qrwrap:hover .wx-follow-qr{box-shadow:0 0 0 3px rgba(255,255,255,.38)}
+.wx-follow-qr{width:58px;height:58px;border-radius:8px;background:#fff;padding:3px;object-fit:contain;display:block;transition:.15s}
+.wx-follow-qrwrap small{font-size:10px;color:rgba(230,243,255,.86);white-space:nowrap}
+header .wx-head-btn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);color:#fff;padding:3px 10px;border-radius:12px;font-size:11px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+header .wx-head-btn:hover{background:rgba(255,255,255,.28);border-color:rgba(255,255,255,.55)}
+header .wx-head-btn i{width:7px;height:7px;border-radius:50%;background:#34d399;display:inline-block;box-shadow:0 0 0 2px rgba(52,211,153,.25)}
+.wx-modal-box{width:min(420px,92vw)!important}
+.wx-modal-box h3{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wx-modal-body{padding:14px 18px 18px;text-align:center}
+.wx-modal-body h4{margin:0 0 2px;font-size:17px;color:var(--text)}
+.wx-modal-sub{font-size:12px;color:var(--muted);margin-bottom:10px}
+.wx-modal-qr{width:236px;height:236px;max-width:70vw;object-fit:contain;border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff}
+.wx-modal-actions{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+@media(max-width:760px){
+  .wx-follow-card{padding:7px 10px;gap:10px;min-height:62px}
+  .wx-follow-avatar{width:38px;height:38px;flex-basis:38px;border-radius:10px}
+  .wx-follow-main h3{font-size:13px}
+  .wx-follow-main p{display:none}
+  .wx-follow-main .wx-sub{display:none}
+  .wx-follow-qr{width:46px;height:46px}
+  .wx-follow-qrwrap{flex-basis:52px}
+  header .wx-head-btn{padding:2px 8px;font-size:10.5px}
+}
+@media(max-height:760px){
+  .wx-follow-card{padding:5px 14px;min-height:60px}
+  .wx-follow-avatar{width:38px;height:38px;flex-basis:38px}
+  .wx-follow-main .wx-sub{display:none}
+  .wx-follow-qr{width:46px;height:46px}
+  .wx-follow-qrwrap{flex-basis:52px}
+}
+@media print{.wx-follow{display:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>边坡稳定分析与计算书生成工具</h1>
+    <span class="sub">Slope Stability Studio · 离线单文件</span>
+    <span class="spacer"></span>
+    <span class="badge">GB 50330-2013</span>
+    <span class="badge">九种条分法</span>
+    <span class="badge" id="verBadge" title="计算图标注滑弧圆心/半径/Fs；DXF 为 AutoCAD 2007+ (AC1021) 完整结构（视口居中、布局关联、中文仿宋 simfang.ttf）；若版本号不是 v2026.12.23d，请强制刷新页面 (Ctrl+F5)">v2026.12.23d · DXF AC1021</span>
+    <span class="badge">DOCX / PDF / CSV / JSON</span>
+    <button id="btnWxCard" class="wx-head-btn" type="button" title="打开公众号名片"><i></i>公众号 · 山边拾记</button>
+  </header>
+  <div class="disclaimer"><span class="dot"></span><span>辅助计算 / 演示结果，正式设计需人工复核。计算成果不得直接作为施工图或审图依据。</span></div>
+  <div class="toolbar">
+    <button id="btnSample">示例工程</button>
+    <button id="btnImportDxf">导入 DXF</button>
+    <button id="btnImportJson">载入项目</button>
+    <span class="toolsep"></span>
+    <label>方法 <select id="methodTop"></select></label>
+    <label>目标 Fs <input id="targetFsTop" type="number" step="0.01" min="1" max="3" value="1.35" style="width:62px"></label>
+    <button id="btnRun" class="primary">计算求解</button>
+    <button id="btnAbort" disabled>中止</button>
+    <span class="toolsep"></span>
+    <button id="btnReport">计算书</button>
+    <button id="btnExportDocx">导出 Word</button>
+    <button id="btnExportPdf">导出 PDF</button>
+    <button id="btnExportDxf">导出 DXF</button>
+    <button id="btnExportCsv">导出 CSV</button>
+    <button id="btnExportJson">导出 JSON</button>
+    <span class="spacer" style="flex:1"></span>
+    <button id="btnToggleRight">参数面板</button>
+  </div>
+
+  <div class="main">
+    <aside class="left" id="leftPanel">
+      <div class="panel-title"><span>模型 / 工况树</span><span class="small" id="modelStat">—</span></div>
+      <div class="panel-body">
+        <div class="section"><h3>项目对象</h3><div class="inner"><ul class="tree" id="modelTree"></ul></div></div>
+        <div class="section"><h3>DXF 导入与映射</h3><div class="inner">
+          <div class="field"><label>坐标比例（.import 后可改）</label><select id="dxfScaleSel">
+            <option value="auto">自动识别（推荐）</option>
+            <option value="0.001">毫米 → 米</option>
+            <option value="0.01">厘米 → 米</option>
+            <option value="1">原单位即米</option>
+            <option value="custom">自定义（在提示框输入）</option>
+          </select></div>
+          <div class="note" style="font-size:11px;line-height:1.5">识别规则：<b>蓝色线</b>（ACI 5/4、真彩蓝或蓝色图层）→ 水位线；<b>最外轮廓</b>（上包络作地面线、内部作土层域）→ 地面+基底；其余 → 土层边界。可在下方逐条核对/改判。</div>
+          <div class="hint" id="dxfInfo">尚未导入 DXF。导入后自动按颜色与几何识别。</div>
+          <div class="field" style="margin-top:6px"><label>按图层映射</label><div id="layerList" class="hint">—</div></div>
+          <div class="field"><label>按实体映射（优先级高于图层）</label><div id="entityList" class="hint">—</div></div>
+          <div class="row-actions"><button id="btnAutoEntity">颜色+几何自动识别</button><button id="btnApplyLayer" class="primary">应用映射</button></div>
+        </div></div>
+        <div class="section"><h3>工况</h3><div class="inner"><div id="conditionList"></div>
+          <div class="hint" style="font-size:11px;line-height:1.5;margin-top:4px"><b>水</b>：计入水位线孔压（水位以下用饱和重度/饱和强度）；<b>饱和</b>：全部土层改用 γsat、csat、φsat（全土层饱和，不计孔压）；<b>超载</b>：计入荷载表。</div>
+          <div class="row-actions"><button id="btnAddCond">+ 新增工况</button></div></div></div>
+        <div class="section"><h3>扩展预留</h3><div class="inner">
+          <div class="disabled-placeholder">
+            <button>挡墙设计（待扩展）</button><button>抗滑桩（待扩展）</button><button>加筋土（待扩展）</button>
+          </div>
+          <div class="hint">数据模型已预留 supports 结构，后续可直接挂接构件计算。</div>
+        </div></div>
+      </div>
+    </aside>
+
+    <section class="center" id="center">
+      <canvas id="cv"></canvas>
+      <div class="canvas-tools">
+        <button id="toolPan" class="active" title="拖动平移；拖动锚杆端点/水位折点/荷载手柄可调整">平移/调整</button>
+        <button id="toolAnchor" title="依次点击锚头与锚尾">布置锚杆</button>
+        <button id="toolWater" title="依次点击折点，右键或双击结束">绘制水位</button>
+        <button id="toolLoadU" title="拖动绘制均布荷载的作用范围">均布荷载</button>
+        <button id="toolLoadP" title="点击添加集中荷载">集中荷载</button>
+        <button id="btnFinishWater" title="结束当前水位折线">完成水位</button>
+        <button id="btnSnap" class="active" title="捕捉折点、线段及水平/垂直对齐">捕捉: 开</button>
+        <button id="btnCancelDraw">取消</button>
+        <button id="toolFit">适应窗口</button>
+      </div>
+      <div class="draw-hint" id="drawHint"></div>
+      <div class="canvas-info" id="coordInfo">x — , y — ｜ 1m = — px</div>
+      <div class="legend">
+        <span class="key"><i style="background:#64748b"></i>地面</span>
+        <span class="key"><i style="background:#0284c7"></i>水位</span>
+        <span class="key"><i style="background:#ea580c"></i>滑面</span>
+        <span class="key"><i style="background:#16a34a"></i>锚杆</span>
+        <span class="key"><i style="background:#dc2626"></i>荷载</span>
+      </div>
+      <div class="progress" id="progress"></div>
+    </section>
+
+    <aside class="right" id="rightPanel">
+      <div class="panel-title"><span>参数配置</span><button id="btnCloseRight">收起</button></div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tabSoil">土层</button>
+        <button class="tab-btn" data-tab="tabSupport">锚杆</button>
+        <button class="tab-btn" data-tab="tabLoad">荷载</button>
+        <button class="tab-btn" data-tab="tabCalc">计算</button>
+      </div>
+      <div class="tab-pane active" id="tabSoil">
+        <div class="note">重度 kN/m³，黏聚力 kPa，内摩擦角 °。饱和参数留空时自动按 c、φ 使用。↑/↓ 调整土层顺序（影响图例与默认兜底土层，不改变几何）。</div>
+        <div id="soilTableWrap"></div>
+        <div class="row-actions"><button id="btnAddSoil">+ 土层</button><button id="btnResetSoil">恢复默认</button></div>
+        <div class="section" style="margin-top:12px"><h3>水位线</h3><div class="inner">
+          <div class="field"><label>水位折线点（x,y，每行一点；留空表示不计水）</label><textarea id="waterText" rows="4"></textarea></div>
+          <div class="row-actions"><button id="btnApplyWater">应用水位</button></div>
+        </div></div>
+      </div>
+      <div class="tab-pane" id="tabSupport">
+        <div class="note">首版仅锚杆交互。T 为杆体设计拉力；抗拔力按 π·D·Lb·qs / K 计算，取二者较小值。</div>
+        <div id="anchorTableWrap"></div>
+        <div class="row-actions"><button id="btnAddAnchorRow">+ 手动新增</button><button id="btnDrawAnchor">画布布置</button></div>
+        <div class="field" style="margin-top:10px"><label>锚杆布置提示</label><div class="hint">点击“画布布置”后，在断面图上依次点击锚头与锚尾；滑面处的切向/法向分量自动计算。</div></div>
+      </div>
+      <div class="tab-pane" id="tabLoad">
+        <div class="note">荷载可直接在中部画布绘制：均布荷载按住拖动范围，集中荷载单击落点。拖动两端红色方块调整位置/范围；拖动顶部 <b>↕ 红色方块</b> 上下调整荷载大小，箭头高度随大小成正比变化。均布荷载的<b>分布宽度 B</b>（= x2 − x1）可在下表直接输入，修改 x1 或 B 时 x2 自动联动。</div>
+        <div id="loadTableWrap"></div>
+        <div class="row-actions"><button id="btnAddLoad">+ 均布荷载</button><button id="btnAddPointLoad">+ 集中荷载</button></div>
+        <div class="grid2" style="margin-top:8px">
+          <div class="field"><label>画布荷载大小（kPa / kN）</label><input id="loadQDefault" type="number" step="1" value="20"></div>
+          <div class="field"><label>捕捉半径（px）</label><input id="snapTol" type="number" step="1" min="4" max="30" value="10"></div>
+        </div>
+        <div class="row-actions"><button id="btnDrawLoadU">画布绘制均布</button><button id="btnDrawLoadP">画布绘制集中</button></div>
+        <div class="field" style="margin-top:10px"><label>地震水平系数 kh</label><input id="khInput" type="number" step="0.01" min="0" max="0.5" value="0"></div>
+      </div>
+      <div class="tab-pane" id="tabCalc">
+        <div class="section"><h3>分析与规范</h3><div class="inner">
+          <div class="grid2">
+            <div class="field"><label>计算方法</label><select id="methodSel"></select></div>
+            <div class="field"><label>目标安全系数 Fs</label><input id="targetFs" type="number" step="0.01" min="1" max="3" value="1.35"></div>
+          </div>
+          <div class="field"><label>采用规范</label><select id="normSel">
+            <option value="GB 50330-2013" selected>GB 50330-2013 建筑边坡工程技术规范</option>
+            <option value="GB/T 38509-2020">GB/T 38509-2020 滑坡防治设计规范</option>
+            <option value="JTG D30-2015">JTG D30-2015 公路路基设计规范</option>
+            <option value="自定义">自定义 / 教学演示</option>
+          </select></div>
+        </div></div>
+        <div class="section"><h3>圆弧搜索控制</h3><div class="inner">
+          <div class="grid3">
+            <div class="field"><label>条分数</label><input id="sliceCount" type="number" value="30" min="10" max="120" title="土条宽度为 0 时生效"></div>
+            <div class="field"><label>圆心 X 网格</label><input id="gridCx" type="number" value="9" min="3" max="30"></div>
+            <div class="field"><label>圆心 Y 网格</label><input id="gridCy" type="number" value="8" min="3" max="30"></div>
+          </div>
+          <div class="grid3">
+            <div class="field"><label>半径档数</label><input id="gridR" type="number" value="14" min="3" max="40"></div>
+            <div class="field"><label>滑动方向</label><select id="slipDir"><option value="right">向右滑</option><option value="left">向左滑</option></select></div>
+            <div class="field"><label>γw (kN/m³)</label><input id="gammaW" type="number" value="9.81" step="0.01"></div>
+          </div>
+          <div class="grid3">
+            <div class="field"><label>土条宽度 (m，0=按条数)</label><input id="sliceWidth" type="number" value="0" min="0" step="0.1" title="大于 0 时按此宽度沿滑弧水平投影自动等分土条（如理正常用 1~2 m）；填 0 则按“条分数”等分"></div>
+            <div class="field"><label>搜索 X 起点 (m)</label><input id="searchXMin" type="number" value=""></div>
+            <div class="field"><label>搜索 X 终点 (m)</label><input id="searchXMax" type="number" value=""></div>
+          </div>
+          <div class="hint" id="searchBoundsHint">留空时自动根据地面线推断。</div>
+        </div></div>
+        <div class="section"><h3>指定滑面</h3><div class="inner">
+          <div class="field"><label>滑面折线点（x,y，每行一点；非空时优先直接验算）</label><textarea id="slipText" rows="4"></textarea></div>
+          <div class="row-actions"><button id="btnApplySlip">应用滑面</button><button id="btnClearSlip">清除</button></div>
+        </div></div>
+        <div class="note"><b>土条宽度</b>：填 &gt;0 的数值时沿滑弧水平投影按该宽度等分土条（商业软件常用 1~2 m），填 0 则按“条分数”等分。条宽越小越接近连续解；简化 Bishop 按条底中点取倾角，条宽较大时 Fs 会略偏低（2 m 条宽约偏低 5%~8%），与外部软件对比时请取相同的土条宽度。<br>九种方法共用同一条分数据、孔压与锚杆分量；不同方法采用各自的条间力假定。Spencer / M-P / Sarma / USACE / Lowe–Karafiath 属于工程常用简化实现，结果需与专业软件复核。</div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="footer">
+    <div class="summary" id="summary">
+      <div class="label">当前结果</div>
+      <div class="big" id="sumFs">—</div>
+      <div id="sumStatus" class="hint">尚未计算</div>
+      <div id="sumKv"></div>
+    </div>
+    <div class="results">
+      <div class="result-tabs">
+        <button class="active" data-rtab="rtResult">结果概览</button>
+        <button data-rtab="rtSlices">条块明细</button>
+        <button data-rtab="rtAnchors">锚杆明细</button>
+        <button data-rtab="rtReport">计算书预览</button>
+      </div>
+      <div class="result-content" id="resultContent"><div class="hint">点击“计算求解”后显示结果。</div></div>
+    </div>
+  </div>
+  <div class="wx-follow" id="wxFollow">
+    <div class="wx-follow-card">
+      <img class="wx-follow-avatar" alt="山边拾记头像" src="data:image/jpeg;base64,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">
+      <div class="wx-follow-main">
+        <h3>山边拾记 <span class="wx-follow-tag">工程计算 · 规范解读</span></h3>
+        <p>关注公众号，获取更多边坡稳定计算、地基沉降、GIS 工具与规范条文解读、避坑实录。</p>
+        <div class="wx-sub">微信扫一扫右侧二维码，或搜索公众号「山边拾记」→ 打开主页点「关注」</div>
+      </div>
+      <button class="wx-follow-qrwrap" id="btnWxQr" type="button" title="点击放大二维码">
+        <img class="wx-follow-qr" alt="山边拾记公众号二维码" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAjoAAAI6CAIAAAChKnWXAAANrklEQVR42u3cwZHEuBEEwFrFeiAj5IZMPzdkhGygXvreh4frajDzPzMkgWEFEIH6eZ4nANDtHx4BAOIKAMQVAOIKAMQVAIgrAMQVAIgrABBXAIgrABBXAIgrABBXACCuABBXACCuAEBcASCuAEBcAcDvmw//81//vuxx/Pc/f4w8janffXNVf/67nXe0cW50XvObbz73uxufs3es1RUAsRkIAOIKAMQVAOIKAMQVAOIKAMQVAIgrAKLVIkUnvVN5Svy+Row3VzXVidDZtnCuPaTzjqbm89Rzvm+2d75jra4AiM1AABBXAIgrABBXACCuABBXACCuAEBcARCtFlncLtF5v1P9AlNXNfXNG+fkmzvqfBpT/5TOf5l3rNUVALEZCADiCgBxBQDiCgDEFQDiCgDEFQCIKwCi1YKTDQJvvnnqrH7nOf8MndWfGsFznRedDS8b21I6W3isrgBAXAEgrgBAXAGAuAJAXAGAuAIAcQWAuAKAaLVIU29FjvUpvOm8ePO7XztvP9XEsbH14FxPx7nZnuvaUqyuAEBcAYC4AkBcAYC4AgBxBYC4AgBxBYC4AoBotcgtJ73fXPO57okMdRN03tHGGfvmSW5sxJgao689q/vuyOoKAHEFAOIKAHEFAOIKAMQVAOIKAMQVAIgrAKLVIn/FWf1O507FnzuN3/nZ+5oatEv0d6ncNzfue8daXQEgrgBAXAGAuAJAXAGAuAJAXAGAuAIAcQXAZX6e5/EUMn2GfKr14M0dnWvE+NoYTXUTdHaadD7nztludQUA4goAxBUA4goAxBUAiCsAxBUAiCsAxBUARKtFms69T7UeTDUXfK3HoXNubHTuSW7srdg42+/r2rC6AkBcAYC4AkBcAYC4AgBxBYC4AgBxBQDiCoB8qtXi3KnpjafiM3RmvvNJ3vecpzov7uuA+FqjTee/e+N8troCIDYDAUBcASCuAEBcAYC4AkBcAYC4AgBxBcA2v6lsLug8M39f10anc6fxO+fk1Kybaj3YOL5//s339ftM9XRYXQEQm4EAIK4AQFwBIK4AQFwBIK4AQFwBgLgCIFotzps6yT91zfd9trPFY6pPYap74r4RzHVNK1PvnM7mIKsrAGIzEADEFQCIKwDEFQCIKwDEFQCIKwAQVwDc5ed5nmxrecjQ+fNz58A3njCfOsnvWf09LS0Z6mLY2Ewx1ZUz9TTOfdbqCoDYDAQAcQUA4goAcQUA4goAcQUA4goAxBUAd/lNZfvAuW8+d7J9qrdiYzPFxpmzsUFgY0vLxlnX2QHR2dNhdQVAbAYCgLgCAHEFgLgCAHEFAOIKAHEFAOIKgGi1+CucO1M91QLQ2QHR2S9wbhQ2PufOz7755s6mhq+9N6ZaeKb+v1ZXAMRmIACIKwDEFQCIKwAQVwCIKwAQVwAgrgDIl1otps6uZ6htYWNTw9STnOq86GxMmPofmbH9//1z49vZOmR1BUBsBgKAuAIAcQWAuAIAcQUA4goAcQUA4gqAL/l5nifbWgAydHa9U2c3QWefwrnxnZpXGxtApt4qnfe70dTTsLoCIDYDAUBcASCuAEBcAYC4AkBcAYC4AgBxBUC+1GqRhafxp66q8347mwvuc9+M3dgdc98752v9PlZXAMRmIACIKwDEFQCIKwAQVwCIKwAQVwAgrgDY5jcLWwCmzttPNQhsPH+uT6Fh1t13VW/m1bn/4NR/YWOjjdUVALEZCADiCgDEFQDiCgDEFQCIKwDEFQCIKwCi1SLV56I7ew3e/O7GtoUs7MvofFZT37yxi2HqaRiFhvlsdQVAbAYCgLgCQFwBgLgCAHEFgLgCAHEFAOIKgGi1SPW596mujVzXmJCPdUCcm1d//tmNM7bzs/fp7EM591axugIgNgMBQFwBIK4AQFwBgLgCQFwBgLgCAHEFQL7UajF13r7zxHWcXS/oj5gaha/d71Qfysb/4Mbmkc6ZY3UFQGwGAoC4AkBcAYC4AgBxBYC4AgBxBQDiCoBtfp7niaaGe8/qTzUmTLWHTHUxbGwP6Zx1U5/t7Nnp7PiY+u9bXQEQm4EAIK4AEFcAIK4AQFwBIK4AQFwBgLgCYJvfVPYLdLYAdF7z1/oUpsa309Rz/lrbwn0z59zon3tWVlcAxGYgAIgrAMQVAIgrABBXAIgrABBXACCuANjm53meOFE/fc2dp+K/1tPxtaaGzoaXqfudetdtfF9NjaDVFQCxGQgA4goAcQUA4goAxBUA4goAxBUAiCsAtvnNdWeqp875d/ZW3NdMMXXNnf0R5775ze+eu+ZzXRvnnsbUm+G+Jg6rKwDEFQCIKwDEFQCIKwAQVwCIKwAQVwAgrgDIp1otpk56vzmtfe6EeWdPx1Sbxrln1XlHG6+5sy3l3P9o4/hONZ5MveusrgCIzUAAEFcAIK4AEFcAIK4AEFcAIK4AQFwBEK0Wqe6tSGXLw1QDSOfJ9s5r7pxXUz0OWdiXcd+z2vi+OnfNVlcAxGYgAIgrAMQVAIgrABBXAIgrABBXACCuANjm53meOEOexb0VU/0R97VadM7njX0ZU10M52bdfb0kG5tlrK4AiM1AABBXAIgrABBXACCuABBXACCuAEBcAbDNbz7WH5GPnV3/WvPIua6Nc5/92gie656YalqZmrGd32x1BUBsBgKAuAIAcQWAuAIAcQUA4goAcQUA4goA/u/neZ586dz71Mn2c90EnV0Mnc0jUyN4bsbmuraFzjdD5x197R9qdQWAuAIAcQWAuAIAcQUA4goAcQUA4goAxBUA0WqRzT0OnY0YWdjU0Nk+oJtg++h3vpHum1edo291BUBsBgKAuAJAXAGAuAIAcQWAuAIAcQUA4gqAfKnVYuqUeD7WtnDufju/+b5ukY19Cufu99xVdc72Tht7SayuAIjNQAAQVwCIKwAQVwAgrgAQVwAgrgBAXAGQL7VapPL8eWf7QGePw9eaODpNja//UX+rxdRVdf5Dra4AiM1AABBXAIgrABBXACCuABBXACCuAEBcARCtFqk+FZ/KE/Wdv7uxp6PzaXT+bmdDxMaWlo1NK51vBqsrAGIzEADEFQCIKwDEFQCIKwDEFQCIKwAQVwBEq0WGT7Zv7ETo7IA4NwqpbBCYGsF8rLng3HP2zf3vjXN3ZHUFQGwGAoC4AkBcAYC4AgBxBYC4AgBxBQDiCoBotcjxc+AbT6d36mwP2djU0Dlz7muH2dg80tlKk8rGIqsrAGIzEADEFQCIKwDEFQCIKwDEFQCIKwAQVwBEq0WqT1ynsrlAY0JDN0Hns0pl28J9/S9T82pjt0jnNVtdARCbgQAgrgAQVwAgrgBAXAEgrgBAXAGAuAIgX2q10AGRqxsitId4Gv5He/syOvtf3lyz1RUAsRkIAOIKAHEFAOIKAMQVAOIKAMQVAIgrAKLVIsNn1zdy3j4FJ/mzsF9gY4vHxn9KZ4vH196xVlcAxGYgAIgrAMQVAIgrABBXAIgrABBXACCuAMiXWi1S2XmRhafEp9oHpq55qsfhayOoO+bveV9tnO0be2esrgCIzUAAEFcAiCsAEFcAIK4AEFcAIK4AQFwBEK0WGT4XvbFf4Nw58HNPo7P1oHME77uq+2Zs5z+lc4ysrgBAXAEgrgBAXAEgrgBAXAGAuAJAXAGAuAKA/A2tFudOXE+1AHRe81SDwLmn8bVz/lNzo/N3p7o27puTG985VlcAxGYgAIgrABBXAIgrABBXACCuABBXACCuAIhWi1Q3Jmz0tRP1G1tLOnscOvsjNo7R1Hye6tqYasQ4N0ZWVwDEZiAAiCsAxBUAiCsAEFcAiCsAEFcAIK4AiFaLLO6AONcCsPGbU9kv0Pm795masVNz42uj3zm+VlcAxGYgAIgrABBXAIgrABBXAIgrABBXACCuAIhWi6+6r2sjla0WUyM4dUcbR//NVU19duPTmJrtnfdrdQVAbAYCgLgCQFwBgLgCAHEFgLgCAHEFAOIKgG1+U3lqOh/rYnjzu1MnzM+N/rlrPteJMNVcsLFtYWqMOn+3c151zhyrKwBiMxAAxBUA4goAxBUAiCsAxBUAiCsAEFcA5EutFqlsiMixLoZzHRD3tQ/c14gxNds7R//cfJ5qWzjXadI5r861w1hdARCbgQAgrgBAXAEgrgBAXAGAuAJAXAGAuAKAnG+1yHXnwO+7o85rPtc+0PmsOq9q6n47G17OdbhsnFdTY2R1BUBsBgKAuAJAXAGAuAIAcQWAuAIAcQUA4gqAaLW4V+f581T2C7x5VlPNBRvbFqZ6Sd6M/rnWkje/OzWvNrZpTM12qysAYjMQAMQVAOIKAMQVAIgrAMQVAIgrABBXAESrBVlzZj5DZ9e/9s1vGgTedDGcu+aNHRCdI3iue+LcbJ/6D1pdARCbgQAgrgAQVwAgrgBAXAEgrgBAXAGAuAIgWi1ybcvDuXPvGTol3jkKUyf5p8ZoqkFg6prvG8Gp+904c6yuAIjNQAAQVwAgrgAQVwAgrgBAXAEgrgBAXAEQrRYZ7ibYqPN0ehY2U2zsJtjYPvC1dphzo3+uh2XqaXTOHKsrAGIzEADEFQDiCgDEFQCIKwDEFQCIKwAQVwBs8/M8j6cAgNUVAIgrAMQVAIgrABBXAIgrABBXACCuABBXACCuABBXACCuAEBcASCuAEBcAYC4AkBcAYC4AkBcAUC7/wFExdOebJLgJwAAAABJRU5ErkJggg==">
+        <small>扫码关注</small>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="reportModal"><div class="box"><h3>计算书预览 <button style="float:right" id="btnCloseReport">关闭</button></h3><div class="body" id="reportPreview"></div></div></div>
+<div class="modal" id="wxModal">
+  <div class="box wx-modal-box">
+    <h3><span>关注「山边拾记」公众号</span><button id="btnCloseWx" type="button">关闭</button></h3>
+    <div class="wx-modal-body">
+      <h4>山边拾记</h4>
+      <div class="wx-modal-sub">工程计算 · 规范解读 · 工具分享</div>
+      <img class="wx-modal-qr" alt="山边拾记公众号二维码" src="data:image/png;base64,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">
+      <div class="hint" style="margin-top:8px">微信扫一扫，或搜索公众号「山边拾记」关注</div>
+      <div class="wx-modal-actions">
+        <button id="btnCopyWx" class="primary" type="button">复制公众号名称</button>
+        <button id="btnCloseWx2" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileDxf" accept=".dxf,.txt" hidden>
+<input type="file" id="fileJson" accept=".json,.txt" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+/* ============================ 基础工具 ============================ */
+var API={};
+function $(id){return document.getElementById(id);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function num(v,d){var n=parseFloat(v);return isFinite(n)?n:(d===undefined?0:d);}
+function fmt(v,n){if(v===undefined||v===null||!isFinite(v))return '—';return Number(v).toFixed(n===undefined?3:n);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function download(name,blob){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},400);}
+function toast(msg){var t=$('toast');if(!t)return;t.textContent=msg;t.style.display='block';clearTimeout(t._timer);t._timer=setTimeout(function(){t.style.display='none';},2600);}
+function nextFrame(){return new Promise(function(r){setTimeout(r,0);});}
+function deepClone(o){return JSON.parse(JSON.stringify(o));}
+function areaPoly(p){var s=0;if(!p||p.length<3)return 0;for(var i=0;i<p.length;i++){var a=p[i],b=p[(i+1)%p.length];s+=a.x*b.y-b.x*a.y;}return Math.abs(s)/2;}
+function pointInPoly(pt,poly){var inside=false;if(!poly||poly.length<3)return false;for(var i=0,j=poly.length-1;i<poly.length;j=i++){var a=poly[i],b=poly[j];if(((a.y>pt.y)!==(b.y>pt.y))&&(pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x))inside=!inside;}return inside;}
+function clipPoly(poly,a,b,c){
+  var out=[];if(!poly||!poly.length)return out;var eps=1e-9;
+  for(var i=0;i<poly.length;i++){
+    var P=poly[i],Q=poly[(i+1)%poly.length],dp=a*P.x+b*P.y+c,dq=a*Q.x+b*Q.y+c;
+    var ip=dp>=-eps,iq=dq>=-eps;
+    if(ip)out.push(P);
+    if(ip!==iq){var t=dp/(dp-dq);out.push({x:P.x+t*(Q.x-P.x),y:P.y+t*(Q.y-P.y)});}
+  }
+  return out;
+}
+function interpPoly(pts,x){
+  if(!pts||!pts.length)return NaN;
+  var p=pts.slice().sort(function(a,b){return a.x-b.x;});
+  if(x<=p[0].x)return p[0].y;
+  if(x>=p[p.length-1].x)return p[p.length-1].y;
+  for(var i=0;i<p.length-1;i++){if(x>=p[i].x&&x<=p[i+1].x){var t=(x-p[i].x)/Math.max(1e-9,p[i+1].x-p[i].x);return p[i].y+t*(p[i+1].y-p[i].y);}}
+  return NaN;
+}
+function polySlope(pts,x){var d=0.1;var y1=interpPoly(pts,x-d),y2=interpPoly(pts,x+d);if(!isFinite(y1)||!isFinite(y2))return 0;return (y2-y1)/(2*d);}
+/* 荷载图示高度与荷载大小线性对应：上下拖动顶部方块即可改大小，图高随之变化 */
+var LOAD_H0=12,LOAD_HPER=0.9,LOAD_HMAX=110;
+function loadBarHeight(q){return clamp(LOAD_H0+Math.abs(num(q,0))*LOAD_HPER,14,LOAD_HMAX);}
+function heightToLoadQ(h){return clamp((h-LOAD_H0)/LOAD_HPER,0,500);}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function dot(a,b){return a.x*b.x+a.y*b.y;}
+function parsePoints(text){
+  var out=[];String(text||'').split(/[\n;]+/).forEach(function(line){
+    var m=line.trim().match(/(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)/);if(m)out.push({x:parseFloat(m[1]),y:parseFloat(m[2])});
+  });return out;
+}
+function pointsText(pts){return (pts||[]).map(function(p){return fmt(p.x,2)+','+fmt(p.y,2);}).join('\n');}
+
+/* ============================ DXF 解析 ============================ */
+function blueFromACI(a){
+  if(a===undefined||a===null)return false;
+  a=Math.abs(parseInt(a,10));
+  return a===5||a===4; /* ACI 5=蓝、4=青，工程剖面常用于水位线 */
+}
+function blueFromTrue(tc){
+  if(tc===undefined||tc===null||!isFinite(tc))return false;
+  var r=(tc>>16)&255,g=(tc>>8)&255,b=tc&255;
+  return b>100&&b>=r*1.4&&b>=g*1.15&&r<170;
+}
+function parseDXF(text,opt){
+  opt=opt||{};
+  var src=String(text||'').replace(/\r/g,'');
+  var lines=src.split('\n'),pairs=[];
+  for(var i=0;i<lines.length-1;i+=2){var code=parseInt(lines[i].trim(),10);if(isNaN(code))continue;pairs.push([code,lines[i+1]]);}
+  var header={},section='',entities=[],cur=null,layerColors={},curLayer=null;
+  function flush(){if(cur&&cur.points.length){entities.push(cur);}cur=null;}
+  function flushLayer(){if(curLayer&&curLayer.name)layerColors[curLayer.name]={color:curLayer.color,trueColor:curLayer.trueColor};curLayer=null;}
+  for(var k=0;k<pairs.length;k++){
+    var code=pairs[k][0],val=String(pairs[k][1]==null?'':pairs[k][1]).trim();
+    if(code===0&&val==='SECTION'){flush();flushLayer();section=String(pairs[k+1]&&pairs[k+1][1]||'').trim();k++;continue;}
+    if(code===0&&val==='ENDSEC'){flush();flushLayer();section='';continue;}
+    if(code===9&&section==='HEADER'){header[val]=String(pairs[k+1]&&pairs[k+1][1]||'').trim();k++;continue;}
+    if(section==='TABLES'){
+      if(code===0&&val==='LAYER'){flushLayer();curLayer={name:'',color:null,trueColor:null};continue;}
+      if(code===0&&val==='ENDTAB'){flushLayer();continue;}
+      if(curLayer){
+        if(code===2&&!curLayer.name)curLayer.name=val;
+        else if(code===62)curLayer.color=parseInt(val,10);
+        else if(code===420)curLayer.trueColor=parseInt(val,10);
+      }
+      continue;
+    }
+    if(section!=='ENTITIES')continue;
+    if(code===0){
+      if(val==='VERTEX'){
+        if(cur&&cur.type==='POLYLINE'){cur.points.push({x:0,y:0});cur._last=cur.points[cur.points.length-1];cur._inVertex=true;}
+        continue;
+      }
+      if(val==='SEQEND'){if(cur&&cur.type==='POLYLINE')cur._inVertex=false;continue;}
+      flush();
+      cur={type:val,layer:'0',points:[],closed:false};
+      continue;
+    }
+    if(!cur)continue;
+    if(code===8){cur.layer=val;continue;}
+    if(code===62){cur.color=parseInt(val,10);continue;}
+    if(code===420){cur.trueColor=parseInt(val,10);continue;}
+    if(code===70){cur.closed=(parseInt(val,10)&1)===1;continue;}
+    if(code===90)continue;
+    if(code===10||code===11){
+      var x=num(val);
+      if(code===10){
+        if(cur._inVertex&&cur.points.length){cur.points[cur.points.length-1]={x:x,y:cur.points[cur.points.length-1].y};cur._last=cur.points[cur.points.length-1];}
+        else {cur._last={x:x,y:0};cur.points.push(cur._last);}
+      }else if(cur.points.length){var q=cur.points[cur.points.length-1];cur.points[cur.points.length-1]={x:x,y:q.y};}
+      continue;
+    }
+    if(code===20||code===21){
+      var yy=num(val);
+      if(cur.points.length){var q2=cur.points[cur.points.length-1];cur.points[cur.points.length-1]={x:q2.x,y:yy};cur._last=cur.points[cur.points.length-1];}
+      continue;
+    }
+    if(code===40){cur.r=num(val);continue;}
+    if(code===50){cur.a0=num(val);continue;}
+    if(code===51){cur.a1=num(val);continue;}
+  }
+  flush();
+  /* 先保留绘图原始坐标，再按选定比例换算为米；$INSUNITS 只是建议 */
+  entities.forEach(function(e){
+    if(e.type==='CIRCLE'||e.type==='ARC'){
+      var r=e.r||0,cx=e.points.length?e.points[0].x:0,cy=e.points.length?e.points[0].y:0;
+      var a0=e.type==='CIRCLE'?0:(e.a0||0)*Math.PI/180,a1=e.type==='CIRCLE'?Math.PI*2:(e.a1||0)*Math.PI/180;
+      if(a1<=a0)a1+=Math.PI*2;var pts=[],nseg=48;
+      for(var t=0;t<=nseg;t++){var a=a0+(a1-a0)*t/nseg;pts.push({x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)});}
+      e.raw=pts;e.type='LWPOLYLINE';
+    }else e.raw=e.points.map(function(p){return {x:p.x,y:p.y};});
+    if(e.type==='LINE'&&e.raw.length>=2)e.raw=[e.raw[0],e.raw[1]];
+  });
+  function boundsAt(sc){
+    var xs=[],ys=[];entities.forEach(function(e){(e.raw||[]).forEach(function(p){xs.push(p.x*sc);ys.push(p.y*sc);});});
+    if(!xs.length)return null;
+    var xmin=Math.min.apply(null,xs),xmax=Math.max.apply(null,xs),ymin=Math.min.apply(null,ys),ymax=Math.max.apply(null,ys);
+    return {xMin:xmin,xMax:xmax,yMin:ymin,yMax:ymax,w:xmax-xmin,h:ymax-ymin};
+  }
+  var ins=parseInt(header['$INSUNITS']||'0',10),unitScale=1;
+  if(ins===4)unitScale=0.001;else if(ins===5)unitScale=0.01;else if(ins===1)unitScale=0.0254;else if(ins===6)unitScale=1;
+  var rawBounds=boundsAt(1)||{w:0,h:0},unitBounds=boundsAt(unitScale);
+  var autoScale=unitScale;
+  /* 工程断面应为几米~几千米；按 $INSUNITS 换算后过小则视为“绘图单位即米” */
+  if(rawBounds.w>=2&&(!unitBounds||unitBounds.w<2||unitBounds.h<0.5))autoScale=1;
+  var scale=opt.scale===undefined||opt.scale===null||opt.scale==='auto'?autoScale:num(opt.scale,autoScale);
+  if(!(scale>0))scale=autoScale;
+  entities.forEach(function(e,i){
+    e.index=i;e.points=e.raw.map(function(p){return {x:p.x*scale,y:p.y*scale};});
+    var xs=e.points.map(function(p){return p.x;}),ys=e.points.map(function(p){return p.y;});
+    e.bounds={xMin:Math.min.apply(null,xs),xMax:Math.max.apply(null,xs),yMin:Math.min.apply(null,ys),yMax:Math.max.apply(null,ys)};
+    var a=e.points[0],b=e.points[e.points.length-1];
+    e.closed=!!e.closed||(e.points.length>2&&dist(a,b)<1e-6*Math.max(1,Math.abs(a.x)+Math.abs(a.y)));
+    e.bounds.w=e.bounds.xMax-e.bounds.xMin;e.bounds.h=e.bounds.yMax-e.bounds.yMin;
+    var A=0;for(var j=0;j<e.points.length;j++){var q=e.points[(j+1)%e.points.length];A+=e.points[j].x*q.y-q.x*e.points[j].y;}
+    e.area=Math.abs(A)/2;
+  });
+  var ACI_HEX={1:'#e11d48',2:'#eab308',3:'#16a34a',4:'#06b6d4',5:'#2563eb',6:'#c026d3',7:'#334155'};
+  entities.forEach(function(e){
+    var lc=layerColors[e.layer]||{},aci=e.color,tc=e.trueColor;
+    if(aci===undefined||aci===null||aci===256||aci===0){aci=lc.color;if(tc===undefined||tc===null)tc=lc.trueColor;}
+    e.aci=aci;e.trueColor=tc;
+    e.blue=blueFromACI(aci)||blueFromTrue(tc)||blueFromTrue(lc.trueColor);
+    if(blueFromTrue(tc))e.colorHex='#'+('000000'+(tc&0xffffff).toString(16)).slice(-6);
+    else e.colorHex=ACI_HEX[Math.abs(num(aci))]||'';
+    e.w=e.bounds.w;e.h=e.bounds.h;
+  });
+  var layers={};entities.forEach(function(e){if(!layers[e.layer])layers[e.layer]={name:e.layer,count:0,types:{}};layers[e.layer].count++;layers[e.layer].types[e.type]=(layers[e.layer].types[e.type]||0)+1;});
+  return {entities:entities,layers:layers,header:header,scale:scale,unitScale:unitScale,autoScale:autoScale,bounds:boundsAt(scale),rawBounds:rawBounds,text:src,layerColors:layerColors};
+}
+
+/* ============================ 默认模型 ============================ */
+/* 常用土层预置：顺序自上而下，参数仅为示例初值，需按勘察报告修正 */
+var SOIL_PRESETS=[
+  {name:'素填土',gamma:18.0,gammaSat:19.0,c:10,cSat:8,phi:12,phiSat:10,color:'#d8c3a5'},
+  {name:'粉质黏土',gamma:19.5,gammaSat:20.2,c:22,cSat:16,phi:16,phiSat:13,color:'#c7b8a1'},
+  {name:'中粗砂',gamma:19.0,gammaSat:20.5,c:0,cSat:0,phi:30,phiSat:26,color:'#e5d5a8'},
+  {name:'淤泥',gamma:16.0,gammaSat:17.0,c:8,cSat:7,phi:5,phiSat:4,color:'#9fb8a8'},
+  {name:'强风化岩',gamma:21.0,gammaSat:22.0,c:40,cSat:32,phi:28,phiSat:24,color:'#b8b8c0'}
+];
+function defaultSoils(){
+  var bands=[
+    [{x:0,y:20},{x:20,y:20},{x:24,y:16},{x:0,y:16}],
+    [{x:0,y:16},{x:24,y:16},{x:30,y:10},{x:0,y:10}],
+    [{x:0,y:10},{x:30,y:10},{x:36,y:4},{x:0,y:4}],
+    [{x:0,y:4},{x:36,y:4},{x:40,y:0},{x:60,y:0},{x:60,y:-8},{x:0,y:-8}],
+    [{x:0,y:-8},{x:60,y:-8},{x:60,y:-30},{x:0,y:-30}]
+  ];
+  return SOIL_PRESETS.map(function(s,i){var o=deepClone(s);o.polygon=bands[i];return o;});
+}
+function defaultModel(){
+  var ground=[{x:0,y:20},{x:20,y:20},{x:40,y:0},{x:60,y:0}];
+  return {
+    project:'示例边坡断面',
+    ground:ground,
+    soils:defaultSoils(),
+    water:[{x:0,y:6},{x:60,y:6}],
+    fixedSlip:[],
+    anchors:[{id:'A1',x1:28,y1:12,x2:16,y2:8,T:220,bondL:8,bondD:150,qs:90,K:1.5,enabled:true}],
+    loads:[{type:'uniform',q:20,x1:2,x2:12,enabled:true}],
+    kh:0,
+    supports:{walls:[],piles:[],reinforced:[]}
+  };
+}
+function defaultSettings(){
+  return {method:'bishop',targetFs:1.35,norm:'GB 50330-2013',slices:30,sliceW:null,gCx:9,gCy:8,gR:14,dir:'right',gammaW:9.81,xMin:null,xMax:null};
+}
+var METHODS=[
+  {id:'transfer',name:'不平衡推力法（传递系数）'},
+  {id:'fellenius',name:'瑞典圆弧法 / Fellenius'},
+  {id:'bishop',name:'简化 Bishop 法'},
+  {id:'janbu',name:'简化 Janbu 法'},
+  {id:'spencer',name:'Spencer 法'},
+  {id:'morgenstern',name:'Morgenstern–Price 法'},
+  {id:'sarma',name:'Sarma 法'},
+  {id:'usace',name:'USACE 法'},
+  {id:'lowe',name:'Lowe–Karafiath 法'}
+];
+var state={model:defaultModel(),settings:defaultSettings(),dxf:null,layerMap:{},entityMap:{},dxfMapped:false,results:[],activeResult:0,abort:false,tool:'pan',drawPts:[],view:{scale:1,ox:0,oy:0,ready:false},resultTab:'rtResult',snap:true,snapTol:10,drag:null,hoverSnap:null,figureCache:{}};
+
+/* ============================ 几何与滑面 ============================ */
+function slipY(slip,x){
+  if(slip.type==='circle'){var d=(x-slip.cx)*(x-slip.cx);if(d>slip.r*slip.r)return NaN;return slip.cy-Math.sqrt(slip.r*slip.r-d);}
+  return interpPoly(slip.points,x);
+}
+function slipAlpha(slip,x){
+  if(slip.type==='circle'){
+    var dx=x-slip.cx,rad=slip.r*slip.r-dx*dx;
+    if(rad<=1e-9)return 0;
+    return -Math.atan(dx/Math.sqrt(rad));
+  }
+  var p=slip.points||[],lo=Infinity,hi=-Infinity;
+  p.forEach(function(q){lo=Math.min(lo,num(q.x));hi=Math.max(hi,num(q.x));});
+  var h=Math.max(0.05,(hi-lo)/400)||0.05,y1=slipY(slip,x-h),y2=slipY(slip,x+h);
+  if(!isFinite(y1)||!isFinite(y2))return 0;
+  return -Math.atan((y2-y1)/(2*h));
+}
+function lineCircleT(p0,p1,cx,cy,r){
+  var dx=p1.x-p0.x,dy=p1.y-p0.y,fx=p0.x-cx,fy=p0.y-cy;
+  var A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-r*r,D=B*B-4*A*C;
+  if(D<0||A<1e-12)return null;var s=Math.sqrt(D),out=[(-B-s)/(2*A),(-B+s)/(2*A)].filter(function(t){return t>=-1e-6&&t<=1+1e-6;});
+  return out.length?out[0]:null;
+}
+function segInter(p0,p1,q0,q1){
+  var r={x:p1.x-p0.x,y:p1.y-p0.y},s={x:q1.x-q0.x,y:q1.y-q0.y};
+  var den=r.x*s.y-r.y*s.x;if(Math.abs(den)<1e-12)return null;
+  var qp={x:q0.x-p0.x,y:q0.y-p0.y},t=(qp.x*s.y-qp.y*s.x)/den,u=(qp.x*r.y-qp.y*r.x)/den;
+  if(t>=0&&t<=1&&u>=0&&u<=1)return {t:t,point:{x:p0.x+t*r.x,y:p0.y+t*r.y}};return null;
+}
+function anchorEffects(model,slip){
+  var out=[];
+  (model.anchors||[]).forEach(function(a){
+    if(a.enabled===false)return;
+    var head={x:num(a.x1),y:num(a.y1)},tail={x:num(a.x2),y:num(a.y2)},L=dist(head,tail);
+    if(L<0.2)return;
+    var hit=null;
+    if(slip.type==='circle'){var t=lineCircleT(head,tail,slip.cx,slip.cy,slip.r);if(t!==null)hit={t:t,point:{x:head.x+t*(tail.x-head.x),y:head.y+t*(tail.y-head.y)}};}
+    else{
+      for(var i=0;i<slip.points.length-1;i++){var q=segInter(head,tail,slip.points[i],slip.points[i+1]);if(q&&(!hit||q.t<hit.t))hit=q;}
+    }
+    if(!hit)return;
+    var u={x:(tail.x-head.x)/L,y:(tail.y-head.y)/L};
+    var al=slipAlpha(slip,hit.point.x),ca=Math.cos(al),sa=Math.sin(al);
+    var upslope={x:-ca,y:sa},nout={x:sa,y:ca};
+    var pull=Math.PI*(num(a.bondD,150)/1000)*Math.max(0,num(a.bondL,8))*Math.max(0,num(a.qs,90))/Math.max(0.5,num(a.K,1.5));
+    var T=Math.min(Math.max(0,num(a.T)),pull);
+    if(T<=0)return;
+    out.push({id:a.id||'A',x:hit.point.x,y:hit.point.y,T:T,At:Math.max(0,T*dot(u,upslope)),An:Math.max(0,T*dot(u,nout)),pull:pull,angle:Math.atan2(u.y,u.x)*180/Math.PI});
+  });
+  return out;
+}
+function circleGroundHits(ground,cx,cy,r){
+  var hits=[];if(!ground||ground.length<2)return hits;
+  for(var i=0;i<ground.length-1;i++){
+    var a=ground[i],b=ground[i+1],dx=b.x-a.x,dy=b.y-a.y,fx=a.x-cx,fy=a.y-cy;
+    var A=dx*dx+dy*dy;if(A<1e-14)continue;
+    var B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-r*r,D=B*B-4*A*C;if(D<0)continue;
+    var sq=Math.sqrt(D),ts=[(-B-sq)/(2*A),(-B+sq)/(2*A)];
+    for(var k=0;k<2;k++){
+      var t=ts[k];if(t>=-1e-9&&t<=1+1e-9){
+        var tt=clamp(t,0,1),x=a.x+tt*dx,y=a.y+tt*dy;
+        /* 仅接受滑弧（下半支，y<=cy）与地面的交点；上半支交点不代表滑弧落地 */
+        if(y>cy+1e-6)continue;
+        var dup=false;
+        for(var q=0;q<hits.length;q++)if(Math.abs(hits[q]-x)<1e-7){dup=true;break;}
+        if(!dup)hits.push(x);
+      }
+    }
+  }
+  hits.sort(function(p,q){return p-q;});return hits;
+}
+function buildSlices(model,slip,opt){
+  opt=opt||{};var st=state.settings;
+  var xMin=opt.xMin!==undefined?opt.xMin:(st.xMin!==null&&st.xMin!==''?num(st.xMin):null);
+  var xMax=opt.xMax!==undefined?opt.xMax:(st.xMax!==null&&st.xMax!==''?num(st.xMax):null);
+  var autoRange=false;
+  if(xMin===null||xMax===null){
+    if(slip&&slip.type==='circle'){
+      /* 圆弧滑面：有效条分区间 = 圆弧与地面线的两个交点（滑弧必须两端落地） */
+      var hits=circleGroundHits(model.ground,slip.cx,slip.cy,slip.r);
+      if(hits.length<2)return null;
+      xMin=hits[0];xMax=hits[hits.length-1];autoRange=true;
+    }else if(slip&&slip.points&&slip.points.length>=2){
+      var pxs=slip.points.map(function(p){return num(p.x);});
+      xMin=Math.min.apply(null,pxs);xMax=Math.max.apply(null,pxs);
+    }else{var bb=autoBounds(model);xMin=bb.xMin;xMax=bb.xMax;}
+  }
+  if(!(xMax-xMin>0.1))return null;
+  /* 土条宽度优先：opt.n > 固定条宽(opt.bw / 设置 sliceW，m) > 按条分数等分 */
+  var bw=(opt.bw!==undefined&&opt.bw!==null)?num(opt.bw,0):num(st.sliceW,0);
+  var n=(opt.n>0)?opt.n:(bw>0?clamp(Math.round((xMax-xMin)/bw),5,240):clamp(Math.round(num(st.slices,30)),5,200));
+  var b=(xMax-xMin)/n;if(!(b>0))return null;
+  if(slip&&slip.type==='circle'&&autoRange){
+    for(var q0=1;q0<n;q0++){
+      var tx=xMin+(xMax-xMin)*q0/n,ty=slipY(slip,tx),gy=interpPoly(model.ground,tx);
+      if(!isFinite(ty)||ty>gy+1e-3)return null;
+    }
+  }
+  var baseY=modelBaseY(model);
+  var waterOn=opt.water!==false&&model.water&&model.water.length>1;
+  var anchorsOn=opt.anchors!==false;
+  var ae=anchorsOn?anchorEffects(model,slip):[];
+  var slices=[],bad=0,noSoil=0;
+  for(var i=0;i<n;i++){
+    var xl=xMin+i*b,xr=xl+b,xm=(xl+xr)/2;
+    var top=interpPoly(model.ground,xm),base=slipY(slip,xm);
+    if(!isFinite(top)||!isFinite(base)||top-base<0.03){bad++;continue;}
+    if(base<baseY-0.02)return null;
+    var alpha=slipAlpha(slip,xm),ca=Math.cos(alpha),sa=Math.sin(alpha);
+    if(ca<0.15){bad++;continue;}
+    var l=b/ca,wy=waterOn?interpPoly(model.water,xm):-Infinity;
+    var area=0,W=0;
+    (model.soils||[]).forEach(function(so){
+      if(!so.polygon||so.polygon.length<3)return;
+      var p=clipPoly(so.polygon,1,0,-xl);p=clipPoly(p,-1,0,xr);p=clipPoly(p,0,1,-base);p=clipPoly(p,0,-1,top);
+      var a=areaPoly(p);if(a<1e-7)return;
+      area+=a;
+      var g1=num(so.gamma,19),g2=(so.gammaSat!==undefined&&so.gammaSat!=='')?num(so.gammaSat,g1):g1;
+      if(isFinite(wy)){
+        var aa=areaPoly(clipPoly(p,0,1,-wy)),bb=areaPoly(clipPoly(p,0,-1,wy));
+        W+=g1*aa+g2*bb;
+      }else{W+=g1*a;}
+    });
+    if(area<1e-5){noSoil++;continue;}
+    /* 条底抗剪强度：沿条底多点采样并按土层分段加权（避免条底跨土层时因条块划分不同而跳变） */
+    var MSPL=17,cAcc=0,tpAcc=0,soilCnt={},soilName='土层',wsum=0,eps=Math.min(0.02,Math.max(0.002,(top-base)*0.05));
+    for(var jj=0;jj<MSPL;jj++){
+      var xs0=xl+b*(jj+0.5)/MSPL,ys0=slipY(slip,xs0);
+      if(!isFinite(ys0))continue;
+      var pt={x:xs0,y:ys0+eps},so0=null;
+      for(var si=0;si<(model.soils||[]).length;si++){
+        var sok=model.soils[si];
+        if(sok.polygon&&sok.polygon.length>=3&&pointInPoly(pt,sok.polygon)){so0=sok;break;}
+      }
+      if(!so0)continue;
+      var sub0=isFinite(wy)&&ys0<wy-1e-6;
+      var cc=sub0&&so0.cSat!==undefined&&so0.cSat!==''?num(so0.cSat,so0.c):num(so0.c,0);
+      var pp=sub0&&so0.phiSat!==undefined&&so0.phiSat!==''?num(so0.phiSat,so0.phi):num(so0.phi,0);
+      cAcc+=cc;tpAcc+=Math.tan(pp*Math.PI/180);wsum++;
+      var nm=so0.name||'土层';soilCnt[nm]=(soilCnt[nm]||0)+1;
+    }
+    if(!wsum)return null;
+    var c=cAcc/wsum,ph=Math.atan(tpAcc/wsum)*180/Math.PI;
+    var bestCnt=0;for(var nmk in soilCnt){if(soilCnt[nmk]>bestCnt){bestCnt=soilCnt[nmk];soilName=nmk;}}
+    var u=isFinite(wy)?Math.max(0,num(st.gammaW,9.81)*(wy-base)):0;
+    var Q=0;
+    (model.loads||[]).forEach(function(ld){
+      if(ld.enabled===false)return;
+      if(ld.type==='uniform'){var lx1=Math.min(num(ld.x1),num(ld.x2)),lx2=Math.max(num(ld.x1),num(ld.x2)),a2=Math.max(xl,lx1),e2=Math.min(xr,lx2);if(e2>a2)Q+=num(ld.q)*(e2-a2);}
+      else if(ld.type==='point'){var px=num(ld.x1);if(px>=xl&&px<xr)Q+=num(ld.q);}
+    });
+    var At=0,An=0;
+    ae.forEach(function(an){if(an.x>=xl&&an.x<xr){At+=an.At;An+=an.An;}});
+    var Wt=W+Q,kh=num(model.kh,0),drive=Wt*sa+kh*W*ca;
+    slices.push({i:i,xl:xl,xr:xr,xm:xm,top:top,base:base,alpha:alpha,b:b,l:l,W:W,Q:Q,Wt:Wt,c:c,phi:ph,u:u,U:u*l,At:At,An:An,drive:drive,soil:soilName,kh:kh,gslope:polySlope(model.ground,xm)});
+  }
+  if(slices.length<5||noSoil>Math.max(1,n*0.2)||bad>n*0.25)return null;
+  return {slices:slices,xMin:xMin,xMax:xMax,b:b,anchors:ae};
+}
+function autoBounds(model){
+  var xs=(model.ground||[]).map(function(p){return p.x;}),ys=(model.ground||[]).map(function(p){return p.y;});
+  if(!xs.length)return {xMin:0,xMax:60};
+  var minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs),minY=Math.min.apply(null,ys),maxY=Math.max.apply(null,ys);
+  var xExit=maxX;
+  for(var i=1;i<model.ground.length;i++){if(model.ground[i].y<=minY+0.25){xExit=Math.min(maxX,model.ground[i].x+2);break;}}
+  return {xMin:minX-2,xMax:xExit>minX+5?xExit:maxX,minY:minY,maxY:maxY};
+}
+function sliceRange(model){
+  var st=state.settings,b=autoBounds(model);
+  var xMin=(st.xMin!==null&&st.xMin!==''&&st.xMin!==undefined)?num(st.xMin):b.xMin;
+  var xMax=(st.xMax!==null&&st.xMax!==''&&st.xMax!==undefined)?num(st.xMax):b.xMax;
+  if(!(xMax-xMin>0.1)){xMin=b.xMin;xMax=b.xMax;}
+  return {xMin:xMin,xMax:xMax};
+}
+function modelBaseY(model){
+  var ys=[];
+  (model.ground||[]).forEach(function(p){ys.push(p.y);});
+  (model.soils||[]).forEach(function(s){(s.polygon||[]).forEach(function(p){ys.push(p.y);});});
+  return ys.length?Math.min.apply(null,ys):0;
+}
+function autoSearchBox(model){
+  var b=autoBounds(model),w=b.xMax-b.xMin,gH=(b.maxY||20)-(b.minY||0);if(!(gH>1))gH=20;
+  /* 断面总高应含基底（DXF 映射后土层多边形往往深于地面最低点） */
+  var baseY=modelBaseY(model),H=Math.max(gH,(b.maxY||20)-baseY);if(!(H>1))H=20;
+  /* 圆心/半径网格沿用原有比例（保证示例工程行为不变）；H 仅用于深基底模型的深度约束 */
+  return {cxMin:b.xMin-0.1*w,cxMax:b.xMax+0.15*w,
+    cyMin:(b.maxY||20)+0.15*gH,cyMax:(b.maxY||20)+2.2*gH,
+    rMin:0.35*w,rMax:1.0*w,minY:b.minY,baseY:baseY,gH:gH,H:H,dxf:!!state.dxfMapped};
+}
+
+/* ============================ 九种极限平衡方法 ============================ */
+function bisect(fn,a,b,it){
+  var fa=fn(a),fb=fn(b);if(!isFinite(fa)||!isFinite(fb))return NaN;
+  if(fa*fb>0){var best=a,bf=Math.abs(fa);for(var t=a;t<=b;t+=(b-a)/40){var v=fn(t);if(isFinite(v)&&Math.abs(v)<bf){bf=Math.abs(v);best=t;}}return best;}
+  for(var k=0;k<(it||60);k++){var m=(a+b)/2,fm=fn(m);if(fa*fm<=0){b=m;fb=fm;}else{a=m;fa=fm;}}
+  return (a+b)/2;
+}
+function baseTerms(s,F){
+  var ca=Math.cos(s.alpha),sa=Math.sin(s.alpha),tp=Math.tan(s.phi*Math.PI/180);
+  var U=s.U,N0=s.Wt*ca-U+s.An;
+  return {ca:ca,sa:sa,tp:tp,U:U,N0:N0,S:camp(s,F,N0)};
+}
+function camp(s,F,N){return (s.c*s.l+N*Math.tan(s.phi*Math.PI/180))/Math.max(0.15,F)+s.At;}
+function felleniusResist(s){
+  /* 单条抗滑力（瑞典法）：c·l + (W·cosα − u·l + An)·tanφ + At；不除安全系数 */
+  var ca=Math.cos(s.alpha),tp=Math.tan(s.phi*Math.PI/180);
+  return s.c*s.l+Math.max(0,s.Wt*ca-s.U+s.An)*tp+s.At;
+}
+function felleniusFs(slices){
+  /* 瑞典圆弧法 / Fellenius：Fs = Σ[c·l + (W·cosα − u·l + An)tanφ + At] / Σ(W·sinα + kh·W·cosα)
+     注意抗滑项不除 Fs，不能套用含 1/F 的 camp()/baseTerms() */
+  var num=0,den=0;
+  slices.forEach(function(s){num+=felleniusResist(s);den+=s.drive;});
+  if(!(den>1e-3))return NaN;
+  return num/den;
+}
+function sliceResistAt(s,r){return (r&&r.methodId==='fellenius')?felleniusResist(s):baseTerms(s,r?r.Fs:1.5).S;}
+function bishopFs(slices){
+  /* 简化 Bishop：F = Σ[(c'·b + (W-u·b+An)·tanφ')/mα + At] / Σ(W·sinα + kh·W·cosα) */
+  var den=0;slices.forEach(function(s){den+=s.drive;});
+  if(!(den>1e-3))return NaN; /* 驱动力矩近零（平地/无效圆弧）不作为有效滑面 */
+  var F=1.4;
+  for(var it=0;it<100;it++){
+    var num=0;
+    slices.forEach(function(s){
+      var ca=Math.cos(s.alpha),sa=Math.sin(s.alpha),tp=Math.tan(s.phi*Math.PI/180);
+      var m=ca+sa*tp/F;if(m<0.05)m=0.05;
+      var ub=s.u*s.b; /* 孔压合力按 u·b（b 为土条宽度） */
+      num+=(s.c*s.b+(s.Wt-ub+s.An)*tp)/m+s.At;
+    });
+    var Fn=num/den;if(!isFinite(Fn))return NaN;
+    if(Math.abs(Fn-F)<1e-6){F=Fn;break;}
+    F=0.5*F+0.5*Fn;F=clamp(F,0.1,15);
+  }
+  return F;
+}
+function transferFs(slices){
+  function residual(F){
+    var P=0,prev=null;
+    slices.forEach(function(s){
+      var al=prev===null?s.alpha:prev,psi=Math.cos(al-s.alpha)-Math.sin(al-s.alpha)*Math.tan(s.phi*Math.PI/180)/F;
+      var t=baseTerms(s,F);var R=t.S;
+      P=psi*P+s.drive-R;prev=s.alpha;
+    });
+    return P;
+  }
+  return bisect(residual,0.2,8,70);
+}
+function forceResidual(F,lamFn,slices){
+  var E=0;
+  slices.forEach(function(s,idx){
+    var lam=lamFn?lamFn(idx,s):0;var XL=lam*E,XR=XL;
+    for(var k=0;k<6;k++){
+      var ca=Math.cos(s.alpha),sa=Math.sin(s.alpha),tp=Math.tan(s.phi*Math.PI/180);
+      var m=ca+sa*tp/F;if(m<0.05)m=0.05;
+      var rhs=s.Wt-XL+XR;
+      var N=(rhs-s.U*ca-s.c*s.l*sa/F-s.At*sa)/m;
+      if(N<0)N=0;
+      var S=camp(s,F,N+0);
+      var En=E+(N+s.U)*sa-S*ca+num(s.kh,0)*s.W*ca;
+      XR=lam*En;
+    }
+    E=En;
+  });
+  return E;
+}
+function forceFs(lamFn,slices){return bisect(function(F){return forceResidual(F,lamFn,slices);},0.15,8,60);}
+function momentFsFor(F,lamFn,slices){
+  var E=0,numer=0,den=0;
+  slices.forEach(function(s,idx){
+    var lam=lamFn?lamFn(idx,s):0,XL=lam*E;
+    var ca=Math.cos(s.alpha),sa=Math.sin(s.alpha),tp=Math.tan(s.phi*Math.PI/180);
+    var m=ca+sa*tp/F;if(m<0.05)m=0.05;
+    var N=(s.Wt-s.U+s.An)/m;
+    var S=camp(s,F,N);
+    var En=E+(N+s.U)*sa-S*ca+num(s.kh,0)*s.W*ca;
+    var XR=lam*En;
+    numer+=(s.c*s.b+(s.Wt-XL+XR-s.U+s.An)*tp)/m+s.At;
+    den+=s.drive;
+    E=En;
+  });
+  var Fm=numer/Math.max(1e-6,den);return isFinite(Fm)?Fm:NaN;
+}
+function coupledFs(slices,shapeFn){
+  var best=null;
+  for(var p=-1.0;p<=1.001;p+=0.05){
+    var lamFn=function(i,s){return p*shapeFn(i,s);};
+    var Ff=forceFs(lamFn,slices),Fm=momentFsFor(Ff,lamFn,slices);
+    if(!isFinite(Ff)||!isFinite(Fm))continue;
+    var err=Math.abs(Ff-Fm);
+    if(!best||err<best.err)best={err:err,F:(Ff+Fm)/2,p:p};
+  }
+  if(!best)return bishopFs(slices);
+  return clamp(best.F,0.15,12);
+}
+function groundSlopeAt(s,x){return polySlope(state.model.ground,x);}
+function solveMethod(slices,method){
+  var F,warning='';
+  switch(method){
+    case 'transfer':F=transferFs(slices);break;
+    case 'fellenius':F=felleniusFs(slices);break;
+    case 'bishop':F=bishopFs(slices);break;
+    case 'janbu':F=forceFs(function(){return 0;},slices);break;
+    case 'spencer':F=coupledFs(slices,function(){return 1;});break;
+    case 'morgenstern':F=coupledFs(slices,function(i,s){return Math.sin(Math.PI*(i+0.5)/slices.length);});break;
+    case 'sarma':F=coupledFs(slices,function(i,s){return clamp(Math.tan(s.alpha),-0.8,0.8);});break;
+    case 'usace':F=coupledFs(slices,function(i,s){return clamp(s.gslope,-0.8,0.8);});break;
+    case 'lowe':F=coupledFs(slices,function(i,s){return clamp(0.5*(s.gslope+Math.tan(s.alpha)),-0.8,0.8);});break;
+    default:F=bishopFs(slices);
+  }
+  if(!isFinite(F)||F<=0||F>15){F=bishopFs(slices);warning='该方法未收敛，已回退简化 Bishop 结果，请复核。';}
+  var drive=0,resist=0;
+  slices.forEach(function(s){drive+=s.drive;resist+=(method==='fellenius'?felleniusResist(s):baseTerms(s,F).S);});
+  return {Fs:F,drive:drive,resist:resist,warning:warning};
+}
+
+/* ============================ 圆弧搜索 ============================ */
+async function searchCircle(model,method,onProgress,opt){
+  var st=state.settings,box=autoSearchBox(model),best=null,evals=0;
+  var total=st.gCx*st.gCy*st.gR;
+  function test(cx,cy,r){
+    if(cx<box.cxMin||cx>box.cxMax||cy<box.cyMin||cy>box.cyMax||r<box.rMin||r>box.rMax)return;
+    var slip={type:'circle',cx:cx,cy:cy,r:r,xMin:autoBounds(model).xMin,xMax:autoBounds(model).xMax};
+    var pack=buildSlices(model,slip,opt);if(!pack)return;
+    var res=solveMethod(pack.slices,method);if(!isFinite(res.Fs)||res.Fs<=0)return;
+    evals++;
+    if(!best||res.Fs<best.Fs)best={Fs:res.Fs,slip:slip,slices:pack.slices,anchors:pack.anchors,res:res};
+  }
+  for(var i=0;i<st.gCx;i++){
+    if(state.abort)break;
+    var cx=box.cxMin+(box.cxMax-box.cxMin)*i/Math.max(1,st.gCx-1);
+    for(var j=0;j<st.gCy;j++){
+      var cy=box.cyMin+(box.cyMax-box.cyMin)*j/Math.max(1,st.gCy-1);
+      for(var k=0;k<st.gR;k++){
+        if(state.abort)break;
+        var r=box.rMin+(box.rMax-box.rMin)*k/Math.max(1,st.gR-1);
+        test(cx,cy,r);
+        if(evals%90===0){if(onProgress)onProgress('圆弧全局搜索',Math.min(95,Math.round(90*evals/Math.max(1,total))),evals,best?best.Fs:NaN);await nextFrame();}
+      }
+    }
+  }
+  if(best&&!state.abort){
+    var dcx=(box.cxMax-box.cxMin)/Math.max(1,st.gCx-1),dcy=(box.cyMax-box.cyMin)/Math.max(1,st.gCy-1),dr=(box.rMax-box.rMin)/Math.max(1,st.gR-1);
+    for(var a=-2;a<=2;a++)for(var b2=-2;b2<=2;b2++)for(var c=-2;c<=2;c++){
+      if(state.abort)break;
+      test(best.slip.cx+a*dcx/2,best.slip.cy+b2*dcy/2,best.slip.r+c*dr/2);
+    }
+    /* 模式搜索精修：在当前最优点周围按步长试探，无改进则步长减半，直到达到网格 1/64 精度 */
+    var sx0=dcx/2,sy0=dcy/2,sr0=dr/2,sx=sx0,sy=sy0,sr=sr0;
+    for(var it=0;it<10&&!state.abort;it++){
+      var cx0=best.slip.cx,cy0=best.slip.cy,r0=best.slip.r,bf=best.Fs;
+      for(var ddx=-1;ddx<=1;ddx++)for(var ddy=-1;ddy<=1;ddy++)for(var ddr=-1;ddr<=1;ddr++){
+        if(!ddx&&!ddy&&!ddr)continue;
+        test(cx0+ddx*sx,cy0+ddy*sy,r0+ddr*sr);
+      }
+      if(best.Fs>=bf-1e-9){sx*=0.5;sy*=0.5;sr*=0.5;}
+      if(sx<dcx/64&&sy<dcy/64&&sr<dr/64)break;
+    }
+  }
+  if(onProgress)onProgress('搜索完成',100,evals,best?best.Fs:NaN);
+  return best;
+}
+/* ============================ 工况与求解 ============================ */
+function conditionModel(base,cond){
+  var m=deepClone(base);
+  if(cond.saturated){
+    /* 饱和工况：所有土层均采用饱和重度与饱和抗剪强度（是否计入地下水压力由“水”开关单独控制） */
+    (m.soils||[]).forEach(function(s){
+      if(s.gammaSat!==undefined&&s.gammaSat!=='')s.gamma=num(s.gammaSat,s.gamma);
+      if(s.cSat!==undefined&&s.cSat!=='')s.c=num(s.cSat,s.c);
+      if(s.phiSat!==undefined&&s.phiSat!=='')s.phi=num(s.phiSat,s.phi);
+    });
+  }
+  if(cond.water===false)m.water=[];
+  if(cond.anchors===false)m.anchors=[];
+  if(cond.surcharge===false)m.loads=[];
+  m.kh=cond.seismic?num(cond.kh,0):0;
+  return m;
+}
+function mirrorModel(model){
+  /* 以 x=0 对称翻转模型，用于“向左滑”工况，使条分公式沿用统一符号约定 */
+  var o=deepClone(model);
+  function neg(p){p.x=-p.x;}
+  (o.ground||[]).forEach(neg);(o.ground||[]).sort(function(a,b){return a.x-b.x;});
+  (o.water||[]).forEach(neg);(o.water||[]).sort(function(a,b){return a.x-b.x;});
+  (o.fixedSlip||[]).forEach(neg);(o.fixedSlip||[]).sort(function(a,b){return a.x-b.x;});
+  (o.soils||[]).forEach(function(s){(s.polygon||[]).forEach(neg);});
+  (o.anchors||[]).forEach(function(a){a.x1=-num(a.x1);a.x2=-num(a.x2);});
+  (o.loads||[]).forEach(function(l){
+    if(l.type==='uniform'){var x1=-num(l.x1),x2=-num(l.x2);l.x1=Math.min(x1,x2);l.x2=Math.max(x1,x2);}
+    else{l.x1=-num(l.x1);l.x2=l.x1;}
+  });
+  return o;
+}
+function unmirrorPack(pack){
+  if(!pack)return pack;
+  (pack.slices||[]).forEach(function(s){var xl=s.xl,xr=s.xr;s.xl=-xr;s.xr=-xl;s.xm=-s.xm;});
+  if(pack.slices)pack.slices.sort(function(a,b){return a.xm-b.xm;});
+  (pack.anchors||[]).forEach(function(a){a.x=-a.x;var ang=num(a.angle,0);a.angle=((180-ang+540)%360)-180;});
+  return pack;
+}
+function unmirrorResult(found){
+  if(!found)return found;
+  var s=found.slip;
+  if(s){
+    if(s.type==='circle')s.cx=-s.cx;
+    else if(s.points){s.points=s.points.map(function(p){return {x:-p.x,y:p.y};}).sort(function(a,b){return a.x-b.x;});}
+    if(s.xMin!==undefined&&s.xMax!==undefined){var a=s.xMin,b=s.xMax;s.xMin=-b;s.xMax=-a;}
+  }
+  unmirrorPack({slices:found.slices,anchors:found.anchors});
+  return found;
+}
+function detectSlopeDir(model){
+  var g=model&&model.ground;if(!g||g.length<2)return 'right';
+  var xs=g.map(function(p){return num(p.x);}),minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs);
+  var yL=interpPoly(g,minX),yR=interpPoly(g,maxX);
+  if(isFinite(yL)&&isFinite(yR)&&yR>yL+0.05)return 'left';
+  return 'right';
+}
+async function runAll(){
+  if(!state.model.ground||state.model.ground.length<2){toast('地面线点不足');return;}
+  state.abort=false;$('btnAbort').disabled=false;$('btnRun').disabled=true;
+  var method=state.settings.method,results=[],left=state.settings.dir==='left';
+  var conds=state.conditions&&state.conditions.length?state.conditions:[{name:'天然工况',water:false,anchors:false,surcharge:false,seismic:false,saturated:false}];
+  var hasCustom=(state.settings.xMin!==null&&state.settings.xMin!==''&&state.settings.xMin!==undefined)||(state.settings.xMax!==null&&state.settings.xMax!==''&&state.settings.xMax!==undefined);
+  for(var ci=0;ci<conds.length;ci++){
+    if(state.abort)break;
+    var cond=conds[ci],m=conditionModel(state.model,cond);
+    var calcM=left?mirrorModel(m):m,searchOpt=null;
+    if(left&&hasCustom){var sr=sliceRange(m);searchOpt={xMin:-sr.xMax,xMax:-sr.xMin};}
+    var found;
+    if(calcM.fixedSlip&&calcM.fixedSlip.length>=2){
+      var slip={type:'polyline',points:calcM.fixedSlip,xMin:autoBounds(calcM).xMin,xMax:autoBounds(calcM).xMax};
+      var pack=buildSlices(calcM,slip,searchOpt);
+      if(pack){var res=solveMethod(pack.slices,method);found=isFinite(res.Fs)?{Fs:res.Fs,slip:slip,slices:pack.slices,anchors:pack.anchors,res:res}:null;}else found=null;
+      if(found&&left)unmirrorResult(found);
+    }else{
+      found=await searchCircle(calcM,method,function(msg,p,e,fs){setProgress(msg+' · '+cond.name,p,e,fs);},searchOpt);
+      if(found&&left)unmirrorResult(found);
+    }
+    if(!found){results.push({name:cond.name,error:'未找到合理滑面，请检查几何、土层范围或搜索设置。',cond:cond});continue;}
+    var r={name:cond.name,cond:cond,methodId:method,method:METHODS.filter(function(x){return x.id===method;})[0].name,Fs:found.Fs,fs:found.Fs,pass:found.Fs>=state.settings.targetFs,slip:found.slip,slices:found.slices,anchors:found.anchors,res:found.res,norm:state.settings.norm,target:state.settings.targetFs};
+    results.push(r);state.results=results;state.activeResult=results.length-1;renderAll();await nextFrame();
+  }
+  setProgress('',0,0);$('btnAbort').disabled=true;$('btnRun').disabled=false;
+  if(!state.abort&&state.results.length)fitView();
+  if(state.abort)toast('计算已中止，已保留完成结果');else toast('全部工况计算完成');
+}
+function setProgress(msg,p,e,fs){
+  var el=$('progress');if(!el)return;
+  if(!msg){el.style.display='none';return;}
+  el.style.display='block';el.textContent=msg+' ｜ '+p+'% ｜ 评估 '+(e||0)+' 次'+(isFinite(fs)?' ｜ 当前最优 Fs='+fmt(fs,3):'');
+}
+
+/* ============================ 画布渲染 ============================ */
+var cv,ctx,dpr=1;
+function resizeCanvas(){
+  cv=$('cv');if(!cv)return;var r=cv.getBoundingClientRect();dpr=window.devicePixelRatio||1;
+  cv.width=Math.max(10,Math.round(r.width*dpr));cv.height=Math.max(10,Math.round(r.height*dpr));
+  ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);draw();
+}
+function fitView(){
+  if(!cv)cv=$('cv');if(!cv)return;
+  var m=state.model,pts=(m.ground||[]).concat([],(m.water||[]));
+  (m.soils||[]).forEach(function(s){if(s.polygon)pts=pts.concat(s.polygon);});
+  /* 当前结果的最不利滑弧圆心也在画面内，避免圆心/Fs 标注跑到视口外 */
+  var ra=state.results&&state.results[state.activeResult];
+  if(ra&&ra.slip&&ra.slip.type==='circle'&&isFinite(ra.slip.cx)&&isFinite(ra.slip.cy))pts=pts.concat([{x:ra.slip.cx,y:ra.slip.cy}]);
+  if(!pts.length)return;
+  var xs=pts.map(function(p){return p.x;}),ys=pts.map(function(p){return p.y;});
+  var minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs),minY=Math.min.apply(null,ys),maxY=Math.max.apply(null,ys);
+  var w=cv.clientWidth,h=cv.clientHeight,pad=42;
+  /* 画布尚未完成布局（高度/宽度为 0 或极小，如隐藏面板、最小化、缩略预览）时不出比例，避免算出负 scale 导致 ctx.arc 报错 */
+  if(!(w>2*pad+8)||!(h>2*pad+8)){state.view.ready=false;return;}
+  var sc=Math.min((w-2*pad)/Math.max(1,maxX-minX),(h-2*pad)/Math.max(1,maxY-minY));
+  if(!(sc>0)||!isFinite(sc)){state.view.ready=false;return;}
+  state.view.scale=sc;state.view.ox=pad-minX*sc;state.view.oy=h-pad+minY*sc;state.view.ready=true;draw();
+}
+function w2s(p){var v=state.view;return {x:v.ox+p.x*v.scale,y:v.oy-p.y*v.scale};}
+function s2w(p){var v=state.view;return {x:(p.x-v.ox)/v.scale,y:(v.oy-p.y)/v.scale};}
+function pathPoly(points,close){
+  if(!points||points.length<2)return;var a=w2s(points[0]);ctx.beginPath();ctx.moveTo(a.x,a.y);
+  for(var i=1;i<points.length;i++){var q=w2s(points[i]);ctx.lineTo(q.x,q.y);}if(close)ctx.closePath();
+}
+/* ---------- 滑弧圆心 / 半径 / Fs 标注（屏幕坐标；画布与计算书图件共用） ---------- */
+function annotateSlipCircle(g,cen,arcPt,r,Fs,name,pxW,pxH,fontPx){
+  var blue='#2563eb',dark='#1d4ed8',fsPx=Math.max(12,Math.round((fontPx||13)*1.4));
+  g.save();
+  var dx=arcPt.x-cen.x,dy=arcPt.y-cen.y;
+  /* 半径虚线：圆心 → 滑弧 */
+  g.strokeStyle=blue;g.lineWidth=1.6;g.setLineDash([6,5]);
+  g.beginPath();g.moveTo(cen.x,cen.y);g.lineTo(arcPt.x,arcPt.y);g.stroke();g.setLineDash([]);
+  /* 圆心圆点 */
+  g.fillStyle=blue;g.beginPath();g.arc(cen.x,cen.y,4.2,0,Math.PI*2);g.fill();
+  g.strokeStyle='#ffffff';g.lineWidth=1.4;g.stroke();
+  /* R 标注：沿半径线方向写在线中点一侧 */
+  var ang=Math.atan2(dy,dx);if(ang>Math.PI/2||ang<-Math.PI/2)ang+=Math.PI;
+  var rt='R = '+fmt(r,2)+' m';
+  g.save();g.translate((cen.x+arcPt.x)/2,(cen.y+arcPt.y)/2);g.rotate(ang);
+  g.font='bold '+(fontPx||13)+'px "Microsoft YaHei",sans-serif';g.textAlign='center';g.textBaseline='bottom';
+  g.lineJoin='round';g.lineWidth=3.4;g.strokeStyle='rgba(255,255,255,.92)';g.strokeText(rt,0,-5);
+  g.fillStyle=dark;g.fillText(rt,0,-5);g.restore();
+  /* Fs 标注：圆心右上方（右侧放不下时改到左侧） */
+  var ft='Fs = '+fmt(Fs,3)+(name?('  '+name):'');
+  g.font='bold '+fsPx+'px "Microsoft YaHei",sans-serif';g.textAlign='left';g.textBaseline='alphabetic';
+  var tw=g.measureText(ft).width,tx=cen.x+11,ty=cen.y-7;
+  if(pxW&&tx+tw>pxW-8)tx=cen.x-11-tw;
+  if(tx<6)tx=6;
+  if(ty<fsPx+4)ty=cen.y+fsPx+6;
+  if(pxH&&ty>pxH-6)ty=cen.y-fsPx;
+  g.lineJoin='round';g.lineWidth=4;g.strokeStyle='rgba(255,255,255,.92)';g.strokeText(ft,tx,ty);
+  g.fillStyle=dark;g.fillText(ft,tx,ty);
+  g.restore();
+}
+/* ---------- 捕捉与画布手柄 ---------- */
+function screenDist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function snapCandidates(){
+  var m=state.model,out=[];
+  function addPoly(pts,label,closed){
+    if(!pts||pts.length<2)return;
+    for(var i=0;i<pts.length;i++)out.push({p:{x:num(pts[i].x),y:num(pts[i].y)},kind:label+'折点'});
+    var n=closed?pts.length:pts.length-1;
+    for(var j=0;j<n;j++)out.push({a:{x:num(pts[j].x),y:num(pts[j].y)},b:{x:num(pts[(j+1)%pts.length].x),y:num(pts[(j+1)%pts.length].y)},kind:label+'线段'});
+  }
+  addPoly(m.ground,'地面',false);
+  addPoly(m.water,'水位',false);
+  addPoly(m.fixedSlip,'滑面',false);
+  (m.soils||[]).forEach(function(s){addPoly(s.polygon,'土层',true);});
+  (m.anchors||[]).forEach(function(a){if(a.enabled!==false)addPoly([{x:a.x1,y:a.y1},{x:a.x2,y:a.y2}],'锚杆',false);});
+  (m.loads||[]).forEach(function(l){var x=num(l.x1),y=interpPoly(m.ground,x)+2;out.push({p:{x:x,y:y},kind:'荷载'});if(l.type==='uniform')out.push({p:{x:num(l.x2),y:interpPoly(m.ground,num(l.x2))+2},kind:'荷载'});});
+  return out;
+}
+function snapPoint(wp){
+  if(!state.snap||!state.view.ready)return {x:wp.x,y:wp.y,label:''};
+  var tol=clamp(num(state.snapTol,10),4,30),scale=state.view.scale||1,cands=snapCandidates(),best=null;
+  cands.forEach(function(c){
+    var q,p;
+    if(c.p)q=c.p;
+    else{
+      var dx=c.b.x-c.a.x,dy=c.b.y-c.a.y,L2=dx*dx+dy*dy;
+      if(L2<1e-12)return;
+      var t=clamp(((wp.x-c.a.x)*dx+(wp.y-c.a.y)*dy)/L2,0,1);
+      q={x:c.a.x+t*dx,y:c.a.y+t*dy};
+    }
+    var ds=screenDist(w2s(q),w2s(wp));
+    if(ds<=tol&&(!best||ds<best.ds-(c.p?0.8:0)))best={x:q.x,y:q.y,label:c.kind,ds:ds};
+  });
+  if(best)return best;
+  /* 对齐到附近折点的水平/垂直辅助线 */
+  var vx=[],vy=[];
+  cands.forEach(function(c){var p=c.p||c.a;if(p){vx.push(w2s(p).x);vy.push(w2s(p).y);}});
+  var s=w2s(wp),dxA=vx.reduce(function(b,x){return Math.abs(x-s.x)<Math.abs(b-s.x)?x:b;},vx[0]===undefined?s.x:vx[0]);
+  var dyA=vy.reduce(function(b,y){return Math.abs(y-s.y)<Math.abs(b-s.y)?y:b;},vy[0]===undefined?s.y:vy[0]);
+  if(vx.length&&Math.abs(dxA-s.x)<=tol)return {x:s2w({x:dxA,y:s.y}).x,y:wp.y,label:'垂直对齐'};
+  if(vy.length&&Math.abs(dyA-s.y)<=tol)return {x:wp.x,y:s2w({x:s.x,y:dyA}).y,label:'水平对齐'};
+  return {x:wp.x,y:wp.y,label:''};
+}
+function hitHandle(sp){
+  var m=state.model,tol=11,best=null;
+  function chk(p,type,i,part){
+    var d=screenDist(sp,w2s(p));
+    if(d<=tol&&(!best||d<best.d))best={type:type,index:i,part:part,d:d};
+  }
+  function chkS(s,type,i,part){
+    var d=screenDist(sp,s);
+    if(d<=tol&&(!best||d<best.d))best={type:type,index:i,part:part,d:d};
+  }
+  (m.anchors||[]).forEach(function(a,i){if(a.enabled===false)return;chk({x:num(a.x1),y:num(a.y1)},'anchor',i,'head');chk({x:num(a.x2),y:num(a.y2)},'anchor',i,'tail');});
+  (m.water||[]).forEach(function(p,i){chk(p,'water',i,'point');});
+  /* 荷载顶部红色方块：上下拖动改荷载大小，优先级最高 */
+  (m.loads||[]).forEach(function(l,i){
+    if(l.enabled===false)return;
+    var x1=num(l.x1),x2=l.type==='uniform'?num(l.x2):x1;
+    var p=w2s({x:x1,y:interpPoly(m.ground,x1)}),q=w2s({x:x2,y:interpPoly(m.ground,x2)});
+    var top=Math.min(p.y,q.y)-loadBarHeight(l.q);
+    chkS({x:(Math.min(p.x,q.x)+Math.max(p.x,q.x))/2,y:top},'load',i,'amp');
+  });
+  if(best&&best.part==='amp')return best;
+  (m.loads||[]).forEach(function(l,i){
+    if(l.enabled===false)return;
+    var x1=num(l.x1),x2=l.type==='uniform'?num(l.x2):x1;
+    var y1=interpPoly(m.ground,x1),y2=interpPoly(m.ground,x2);
+    var p=w2s({x:x1,y:y1}),q=w2s({x:x2,y:y2});
+    chk({x:x1,y:y1},'load',i,l.type==='uniform'?'x1':'pos');
+    if(l.type==='uniform'){
+      chk({x:x2,y:y2},'load',i,'x2');
+      var top=Math.min(p.y,q.y)-loadBarHeight(l.q);
+      if(sp.x>=Math.min(p.x,q.x)&&sp.x<=Math.max(p.x,q.x)&&Math.abs(sp.y-top)<12&&(!best||6<best.d))best={type:'load',index:i,part:'move',d:6};
+    }
+  });
+  return best;
+}
+function finishWater(){
+  if(state.tool!=='water')return;
+  if(state.model.water.length>=2){renderWater();renderTree();draw();toast('水位线已完成，可拖动蓝色折点微调');}
+  setTool('pan');
+}
+function updateDrawHint(){
+  var el=$('drawHint');if(!el)return;
+  var hints={pan:'拖动端点/折点微调；荷载顶部红色方块 ↕ 上下拖动调整大小（图高随大小变化）；滚轮缩放',anchor:'依次点击锚头、锚尾；自动捕捉折点/线段，Esc 取消',water:'连续点击水位折点；右键或“完成水位”结束，折点可拖动',loadU:'按住拖动绘制均布荷载范围，松开完成',loadP:'点击地面添加集中荷载'};
+  var txt=hints[state.tool]||'';el.textContent=txt;el.style.display=txt?'block':'none';
+}
+function draw(){
+  if(!ctx||!cv)return;
+  if(!state.view.ready||!(state.view.scale>0)){fitView();if(!state.view.ready||!(state.view.scale>0))return;}
+  var w=cv.clientWidth,h=cv.clientHeight;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#eef2f7';ctx.fillRect(0,0,w,h);
+  var v=state.view;
+  var step=5;
+  if(v.scale*step<28)step=10;if(v.scale*step<20)step=20;
+  var x0=s2w({x:0,y:0}).x,x1=s2w({x:w,y:0}).x,y0=s2w({x:0,y:h}).y,y1=s2w({x:0,y:0}).y;
+  ctx.strokeStyle='#dbe3ee';ctx.lineWidth=1;ctx.font='10px Segoe UI';ctx.fillStyle='#94a3b8';
+  for(var x=Math.floor(x0/step)*step;x<=x1;x+=step){var p=w2s({x:x,y:0});ctx.beginPath();ctx.moveTo(p.x,0);ctx.lineTo(p.x,h);ctx.stroke();ctx.fillText(x+'',p.x+2,h-6);}
+  for(var y=Math.floor(y0/step)*step;y<=y1;y+=step){var q=w2s({x:0,y:y});ctx.beginPath();ctx.moveTo(0,q.y);ctx.lineTo(w,q.y);ctx.stroke();ctx.fillText(y+'',3,q.y-2);}
+  var m=state.model;
+  (m.soils||[]).forEach(function(s){
+    if(!s.polygon||s.polygon.length<3)return;pathPoly(s.polygon,true);ctx.fillStyle=s.color||'#cbd5e1';ctx.globalAlpha=.55;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle='#94a3b8';ctx.lineWidth=1;ctx.stroke();
+    var c=w2s(s.polygon[0]);ctx.fillStyle='#475569';ctx.font='12px Microsoft YaHei';ctx.fillText(s.name||'土层',c.x+5,c.y+14);
+  });
+  if(m.ground&&m.ground.length>1){pathPoly(m.ground,false);ctx.strokeStyle='#334155';ctx.lineWidth=2.4;ctx.stroke();}
+  if(m.water&&m.water.length>1){pathPoly(m.water,false);ctx.strokeStyle='#0284c7';ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.stroke();ctx.setLineDash([]);}
+  function handle(p,color){
+    ctx.fillStyle='#fff';ctx.strokeStyle=color;ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.rect(p.x-3.5,p.y-3.5,7,7);ctx.fill();ctx.stroke();
+  }
+  (m.anchors||[]).forEach(function(a,ai){
+    if(a.enabled===false)return;var p=w2s({x:num(a.x1),y:num(a.y1)}),q=w2s({x:num(a.x2),y:num(a.y2)});
+    ctx.strokeStyle='#16a34a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+    ctx.fillStyle='#16a34a';ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();ctx.font='11px Segoe UI';ctx.fillText(a.id||'A',p.x+4,p.y-4);
+    if(state.tool==='pan'){ctx.fillStyle='#fff';ctx.strokeStyle='#16a34a';ctx.lineWidth=1.5;[p,q].forEach(function(z){ctx.beginPath();ctx.rect(z.x-3,z.y-3,6,6);ctx.fill();ctx.stroke();});}
+  });
+  if(m.water&&m.water.length>1&&state.tool==='pan'){
+    ctx.fillStyle='#fff';ctx.strokeStyle='#0284c7';ctx.lineWidth=1.5;
+    m.water.forEach(function(pt){var z=w2s(pt);ctx.beginPath();ctx.arc(z.x,z.y,3.5,0,7);ctx.fill();ctx.stroke();});
+  }
+  (m.loads||[]).forEach(function(ld,li){
+    if(ld.enabled===false)return;
+    var x1=num(ld.x1),x2=ld.type==='uniform'?num(ld.x2):x1;
+    var y1=interpPoly(m.ground,x1),y2=ld.type==='uniform'?interpPoly(m.ground,x2):y1;
+    if(!isFinite(y1)||!isFinite(y2))return; /* 荷载不在断面地面范围内：不绘制、不参与计算 */
+    var p=w2s({x:x1,y:y1}),q=w2s({x:x2,y:y2});
+    ctx.strokeStyle='#dc2626';ctx.fillStyle='#dc2626';ctx.lineWidth=2;
+    var barH=loadBarHeight(ld.q),top=Math.min(p.y,q.y)-barH;
+    if(ld.type==='uniform'){
+      ctx.globalAlpha=.16;ctx.fillRect(Math.min(p.x,q.x),top,Math.max(4,Math.abs(q.x-p.x)),Math.max(4,Math.max(p.y,q.y)-top));ctx.globalAlpha=1;
+      ctx.beginPath();ctx.moveTo(Math.min(p.x,q.x),top);ctx.lineTo(Math.max(p.x,q.x),top);ctx.stroke();
+      var cnt=Math.max(1,Math.min(12,Math.round(Math.abs(q.x-p.x)/28)));
+      for(var ai2=0;ai2<=cnt;ai2++){
+        var xx=Math.min(p.x,q.x)+(Math.max(p.x,q.x)-Math.min(p.x,q.x))*ai2/Math.max(1,cnt),yy=interpPoly(m.ground,s2w({x:xx,y:0}).x);
+        var gy=w2s({x:s2w({x:xx,y:0}).x,y:isFinite(yy)?yy:y1}).y;
+        ctx.beginPath();ctx.moveTo(xx,top+3);ctx.lineTo(xx,gy);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(xx,gy);ctx.lineTo(xx-4,gy-6);ctx.lineTo(xx+4,gy-6);ctx.closePath();ctx.fill();
+      }
+      ctx.font='11px Segoe UI';ctx.fillText(fmt(ld.q,0)+' kPa',(p.x+q.x)/2+4,top-4);
+      if(state.tool==='pan'){
+        var midAmp={x:(Math.min(p.x,q.x)+Math.max(p.x,q.x))/2,y:top};
+        ctx.fillStyle='#dc2626';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(midAmp.x-5,midAmp.y-5,10,10);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#fff';ctx.font='bold 9px Segoe UI';ctx.fillText('↕',midAmp.x-3,midAmp.y+3);
+        [p,q].forEach(function(z){ctx.fillStyle='#fff';ctx.strokeStyle='#dc2626';ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(z.x-3,z.y-3,6,6);ctx.fill();ctx.stroke();});
+      }
+    }else{
+      var base=Math.min(p.y,q.y);ctx.beginPath();ctx.moveTo(p.x,top);ctx.lineTo(p.x,base);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(p.x,base);ctx.lineTo(p.x-4,base-6);ctx.lineTo(p.x+4,base-6);ctx.closePath();ctx.fill();
+      ctx.font='11px Segoe UI';ctx.fillText(fmt(ld.q,0)+' kN',p.x+5,top-4);
+      if(state.tool==='pan'){
+        ctx.fillStyle='#dc2626';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(p.x-5,top-5,10,10);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#fff';ctx.strokeStyle='#dc2626';ctx.lineWidth=1.5;ctx.beginPath();ctx.rect(p.x-3,p.y-3,6,6);ctx.fill();ctx.stroke();
+      }
+    }
+  });
+  if(state.loadPreview){
+    var a=w2s({x:state.loadPreview.x1,y:state.loadPreview.y}),b=w2s({x:state.loadPreview.x2,y:state.loadPreview.y});
+    var ph=loadBarHeight(num(($('loadQDefault')||{}).value,20));
+    ctx.strokeStyle='#dc2626';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(Math.min(a.x,b.x),a.y-ph);ctx.lineTo(Math.max(a.x,b.x),b.y-ph);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#dc2626';ctx.font='11px Segoe UI';ctx.fillText(fmt(num(($('loadQDefault')||{}).value,20),0)+' kPa',(a.x+b.x)/2,a.y-ph-6);
+  }
+  var r=state.results[state.activeResult];
+  if(r&&r.slip){
+    var slipPts=null,circleCen=null,circleArc=null;
+    if(r.slip.type==='circle'){
+      var c=w2s({x:r.slip.cx,y:r.slip.cy}),rr=r.slip.r*v.scale;
+      ctx.strokeStyle='rgba(234,88,12,.45)';ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(c.x,c.y,rr,0,7);ctx.stroke();ctx.setLineDash([]);
+      var pts=[];var sbb=autoBounds(m);var sx0=(r.slip.xMin!==undefined&&isFinite(r.slip.xMin))?r.slip.xMin:sbb.xMin,sx1=(r.slip.xMax!==undefined&&isFinite(r.slip.xMax))?r.slip.xMax:sbb.xMax;for(var x=sx0;x<=sx1;x+=(sx1-sx0)/120){var yy=slipY(r.slip,x);if(isFinite(yy))pts.push({x:x,y:yy});}
+      pathPoly(pts,false);slipPts=pts;circleCen=c;
+      var xm=(sx0+sx1)/2,ym=slipY(r.slip,xm);if(!isFinite(ym)){xm=sx0;ym=slipY(r.slip,xm);}
+      if(isFinite(ym))circleArc=w2s({x:xm,y:ym});
+    }else pathPoly(r.slip.points,false);
+    ctx.strokeStyle='#ea580c';ctx.lineWidth=3;ctx.stroke();
+    if(r.slip.type==='circle'&&circleCen&&circleArc&&isFinite(r.Fs))annotateSlipCircle(ctx,circleCen,circleArc,r.slip.r,r.Fs,r.name,cv.clientWidth||cv.width,cv.clientHeight||cv.height,14);
+    if(r.slices){ctx.strokeStyle='rgba(234,88,12,.35)';ctx.lineWidth=1;r.slices.forEach(function(s){var a=w2s({x:s.xm,y:s.top}),b=w2s({x:s.xm,y:s.base});ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();});}
+    (r.anchors||[]).forEach(function(a){var p=w2s({x:a.x,y:a.y});ctx.fillStyle='#7c3aed';ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();ctx.fillStyle='#7c3aed';ctx.font='10px Segoe UI';ctx.fillText(fmt(a.T,0)+'kN',p.x+6,p.y+12);});
+  }
+  if(state.drawPts&&state.drawPts.length){
+    ctx.fillStyle='#7c3aed';state.drawPts.forEach(function(p){var q=w2s(p);ctx.beginPath();ctx.arc(q.x,q.y,4,0,7);ctx.fill();});
+    if(state.drawPts.length===1&&(state.tool==='anchor'||state.tool==='loadU')){var q=w2s(state.drawPts[0]);ctx.strokeStyle='#7c3aed';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(mouse.x,mouse.y);ctx.stroke();ctx.setLineDash([]);}
+  }
+  if(state.hoverSnap&&state.hoverSnap.label){
+    var sp=w2s(state.hoverSnap);ctx.strokeStyle='#7c3aed';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(sp.x-7,sp.y);ctx.lineTo(sp.x+7,sp.y);ctx.moveTo(sp.x,sp.y-7);ctx.lineTo(sp.x,sp.y+7);ctx.stroke();
+    ctx.beginPath();ctx.arc(sp.x,sp.y,8,0,7);ctx.stroke();
+    ctx.fillStyle='#7c3aed';ctx.font='11px Microsoft YaHei';ctx.fillText(state.hoverSnap.label,sp.x+10,sp.y-8);
+  }
+}
+var mouse={x:0,y:0};
+function bindCanvas(){
+  cv=$('cv');if(!cv)return;
+  var dragging=false,last=null,moved=0;
+  function local(e){var r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+  cv.addEventListener('mousedown',function(e){
+    if(e.button!==0)return;
+    mouse=local(e);dragging=true;last={x:e.clientX,y:e.clientY};moved=0;
+    var wp=s2w(mouse),sp=snapPoint(wp);
+    if(state.tool==='loadU'){
+      state.drag={type:'newLoad',start:sp};state.loadPreview={x1:sp.x,x2:sp.x,y:sp.y};draw();return;
+    }
+    if(state.tool==='pan'){
+      var h=hitHandle(mouse);
+      if(h){
+        var obj=h.type==='anchor'?state.model.anchors[h.index]:(h.type==='water'?state.model.water[h.index]:state.model.loads[h.index]);
+        state.drag={type:h.type,index:h.index,part:h.part,start:wp,x0:obj&&num(obj.x1),x1:obj&&num(obj.x2),sy:e.clientY,q0:obj?num(obj.q):0};draw();return;
+      }
+    }
+    state.drag={type:'pan'};
+  });
+  window.addEventListener('mouseup',function(e){
+    if(!dragging)return;dragging=false;
+    var sp=snapPoint(s2w(local(e)));
+    if(state.drag&&state.drag.type==='newLoad'){
+      var x1=state.drag.start.x,x2=sp.x;
+      if(Math.abs(x2-x1)<0.15)toast('荷载范围过小，请拖动一段距离');
+      else{
+        var q=num(($('loadQDefault')||{}).value,20);
+        state.model.loads.push({type:'uniform',q:q,x1:Math.min(x1,x2),x2:Math.max(x1,x2),enabled:true});
+        renderLoads();renderTree();setTool('pan');toast('均布荷载已绘制，可拖动红色手柄调整');
+      }
+      state.drag=null;state.loadPreview=null;draw();return;
+    }
+    if(state.drag&&state.drag.type!=='pan'){
+      if(state.drag.type==='anchor'||state.drag.type==='water'||state.drag.type==='load'){
+        state.drag=null;renderAnchors();renderWater();renderLoads();renderTree();draw();
+      }else state.drag=null;
+      return;
+    }
+    state.drag=null;
+    if(moved<4)handleCanvasClick(e);
+  });
+  window.addEventListener('mousemove',function(e){
+    mouse=local(e);
+    var wp=s2w(mouse),sp=snapPoint(wp);state.hoverSnap=sp;
+    $('coordInfo').textContent='x '+fmt(sp.x,2)+' , y '+fmt(sp.y,2)+(sp.label?'（捕捉：'+sp.label+'）':'')+' ｜ 1m = '+fmt(state.view.scale,2)+' px';
+    if(state.drag){
+      var d=state.drag;
+      if(d.type==='pan'){
+        state.view.ox+=e.clientX-last.x;state.view.oy+=e.clientY-last.y;
+        moved+=Math.abs(e.clientX-last.x)+Math.abs(e.clientY-last.y);last={x:e.clientX,y:e.clientY};
+      }else if(d.type==='newLoad'){
+        state.loadPreview={x1:d.start.x,x2:sp.x,y:sp.y};
+      }else if(d.type==='anchor'){
+        var a=state.model.anchors[d.index];if(a){a[d.part==='head'?'x1':'x2']=sp.x;a[d.part==='head'?'y1':'y2']=sp.y;}
+      }else if(d.type==='water'){
+        var w=state.model.water[d.index];if(w){w.x=sp.x;w.y=sp.y;}
+      }else if(d.type==='load'){
+        var l=state.model.loads[d.index];if(l){
+          if(d.part==='amp'){
+            /* 向上拖增大、向下拖减小；屏幕位移按同一比例换算回 kPa/kN */
+            l.q=clamp(num(d.q0)+ (num(d.sy)-e.clientY)/LOAD_HPER,0,500);
+            if(l.q<0.5)l.q=0;
+          }
+          else if(d.part==='move'){var dx=sp.x-d.start.x;l.x1=d.x0+dx;if(l.type==='uniform')l.x2=d.x1+dx;}
+          else{l[d.part]=sp.x;if(l.type==='uniform'&&d.part==='x1'&&l.x2<l.x1){var t=l.x1;l.x1=l.x2;l.x2=t;}}
+        }
+      }
+      draw();return;
+    }
+    if(state.drawPts.length)draw();
+  });
+  cv.addEventListener('wheel',function(e){e.preventDefault();var px=mouse.x,py=mouse.y,wp=s2w({x:px,y:py}),f=e.deltaY<0?1.12:1/1.12;state.view.scale*=f;state.view.ox=px-wp.x*state.view.scale;state.view.oy=py+wp.y*state.view.scale;draw();},{passive:false});
+  cv.addEventListener('contextmenu',function(e){e.preventDefault();if(state.tool==='water')finishWater();});
+  cv.addEventListener('dblclick',function(e){if(state.tool==='water')finishWater();});
+  window.addEventListener('keydown',function(e){if(e.key==='Escape'){state.drawPts=[];state.loadPreview=null;state.drag=null;if(state.tool==='water')finishWater();else setTool('pan');}});
+}
+function handleCanvasClick(e){
+  var rect=cv.getBoundingClientRect(),wp0=s2w({x:e.clientX-rect.left,y:e.clientY-rect.top}),wp=snapPoint(wp0);
+  if(state.tool==='anchor'){
+    state.drawPts.push({x:wp.x,y:wp.y});
+    if(state.drawPts.length===2){
+      var p=state.drawPts[0],q=state.drawPts[1];state.model.anchors.push({id:'A'+(state.model.anchors.length+1),x1:p.x,y1:p.y,x2:q.x,y2:q.y,T:220,bondL:8,bondD:150,qs:90,K:1.5,enabled:true});state.drawPts=[];renderAnchors();renderTree();draw();toast('锚杆已添加，可拖动端点微调');
+    }else draw();
+  }else if(state.tool==='water'){
+    state.model.water.push({x:wp.x,y:wp.y});renderWater();renderTree();draw();
+  }else if(state.tool==='loadP'){
+    var q2=num(($('loadQDefault')||{}).value,100);
+    state.model.loads.push({type:'point',q:q2,x1:wp.x,x2:wp.x,enabled:true});renderLoads();renderTree();setTool('pan');draw();toast('集中荷载已添加，可拖动红色手柄调整');
+  }
+}
+function setTool(t){
+  state.tool=t;state.drawPts=[];state.loadPreview=null;
+  ['toolPan','toolAnchor','toolWater','toolLoadU','toolLoadP'].forEach(function(id){var el=$(id);if(el)el.classList.remove('active');});
+  var map={pan:'toolPan',anchor:'toolAnchor',water:'toolWater',loadU:'toolLoadU',loadP:'toolLoadP'};
+  var el2=$(map[t]||'toolPan');if(el2)el2.classList.add('active');
+  updateDrawHint();draw();
+}
+
+/* ============================ UI 渲染 ============================ */
+function renderMethodSelects(){
+  var opts=METHODS.map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+'</option>';}).join('');
+  $('methodTop').innerHTML=opts;$('methodSel').innerHTML=opts;$('methodTop').value=state.settings.method;$('methodSel').value=state.settings.method;
+}
+function renderSoil(){
+  var h='<table><thead><tr><th>名称</th><th>γ</th><th>γsat</th><th>c</th><th>csat</th><th>φ</th><th>φsat</th><th>颜色</th><th></th></tr></thead><tbody>';
+  state.model.soils.forEach(function(s,i){
+    h+='<tr>'+
+      '<td><input data-soil="'+i+'" data-k="name" value="'+esc(s.name)+'" title="'+esc(s.name)+'"></td>'+
+      '<td><input data-soil="'+i+'" data-k="gamma" type="number" step="0.1" value="'+num(s.gamma)+'"></td>'+
+      '<td><input data-soil="'+i+'" data-k="gammaSat" type="number" step="0.1" value="'+num(s.gammaSat)+'"></td>'+
+      '<td><input data-soil="'+i+'" data-k="c" type="number" step="0.1" value="'+num(s.c)+'"></td>'+
+      '<td><input data-soil="'+i+'" data-k="cSat" type="number" step="0.1" value="'+(s.cSat===undefined||s.cSat===''?'':num(s.cSat))+'"></td>'+
+      '<td><input data-soil="'+i+'" data-k="phi" type="number" step="0.1" value="'+num(s.phi)+'"></td>'+
+      '<td><input data-soil="'+i+'" data-k="phiSat" type="number" step="0.1" value="'+(s.phiSat===undefined||s.phiSat===''?'':num(s.phiSat))+'"></td>'+
+      '<td><input data-soil="'+i+'" data-k="color" type="color" value="'+esc(s.color||'#c7b8a1')+'" style="padding:0"></td>'+
+      '<td style="white-space:nowrap"><button data-up-soil="'+i+'" title="上移一层"'+(i===0?' disabled':'')+'>↑</button><button data-down-soil="'+i+'" title="下移一层"'+(i===state.model.soils.length-1?' disabled':'')+'>↓</button><button data-del-soil="'+i+'" title="删除">×</button></td></tr>';
+  });
+  h+='</tbody></table>';$('soilTableWrap').innerHTML=h;
+  $('soilTableWrap').querySelectorAll('input[data-soil]').forEach(function(inp){inp.onchange=function(){var i=+inp.dataset.soil,k=inp.dataset.k;state.model.soils[i][k]=inp.type==='number'?(inp.value===''?'':num(inp.value)):inp.value;draw();};});
+  $('soilTableWrap').querySelectorAll('[data-del-soil]').forEach(function(btn){btn.onclick=function(){if(state.model.soils.length<=1){toast('至少保留一个土层');return;}state.model.soils.splice(+btn.dataset.delSoil,1);renderSoil();renderTree();draw();};});
+  function moveSoil(i,delta){var j=i+delta,arr=state.model.soils;if(j<0||j>=arr.length)return;var t=arr[i];arr[i]=arr[j];arr[j]=t;renderSoil();renderTree();draw();toast('土层顺序已调整');}
+  $('soilTableWrap').querySelectorAll('[data-up-soil]').forEach(function(btn){btn.onclick=function(){moveSoil(+btn.dataset.upSoil,-1);};});
+  $('soilTableWrap').querySelectorAll('[data-down-soil]').forEach(function(btn){btn.onclick=function(){moveSoil(+btn.dataset.downSoil,1);};});
+}
+function renderWater(){$('waterText').value=pointsText(state.model.water);}
+function renderSlip(){$('slipText').value=pointsText(state.model.fixedSlip);}
+function renderAnchors(){
+  var h='<table><thead><tr><th>启用</th><th>编号</th><th>锚头 x,y</th><th>锚尾 x,y</th><th>T</th><th>Lb</th><th>D</th><th>qs</th><th>K</th><th></th></tr></thead><tbody>';
+  state.model.anchors.forEach(function(a,i){
+    h+='<tr><td><input type="checkbox" data-a="'+i+'" data-k="enabled" '+(a.enabled!==false?'checked':'')+'></td>'+
+      '<td><input data-a="'+i+'" data-k="id" value="'+esc(a.id)+'"></td>'+
+      '<td><input data-a="'+i+'" data-k="x1" type="number" step="0.1" value="'+fmt(a.x1,1)+'"><input data-a="'+i+'" data-k="y1" type="number" step="0.1" value="'+fmt(a.y1,1)+'"></td>'+
+      '<td><input data-a="'+i+'" data-k="x2" type="number" step="0.1" value="'+fmt(a.x2,1)+'"><input data-a="'+i+'" data-k="y2" type="number" step="0.1" value="'+fmt(a.y2,1)+'"></td>'+
+      '<td><input data-a="'+i+'" data-k="T" type="number" step="1" value="'+num(a.T)+'"></td>'+
+      '<td><input data-a="'+i+'" data-k="bondL" type="number" step="0.5" value="'+num(a.bondL)+'"></td>'+
+      '<td><input data-a="'+i+'" data-k="bondD" type="number" step="1" value="'+num(a.bondD)+'"></td>'+
+      '<td><input data-a="'+i+'" data-k="qs" type="number" step="1" value="'+num(a.qs)+'"></td>'+
+      '<td><input data-a="'+i+'" data-k="K" type="number" step="0.1" value="'+num(a.K)+'"></td>'+
+      '<td><button data-del-a="'+i+'">×</button></td></tr>';
+  });h+='</tbody></table>';$('anchorTableWrap').innerHTML=h;
+  $('anchorTableWrap').querySelectorAll('[data-a]').forEach(function(inp){inp.onchange=function(){var a=state.model.anchors[+inp.dataset.a],k=inp.dataset.k;a[k]=inp.type==='checkbox'?inp.checked:(inp.type==='number'?num(inp.value):inp.value);draw();};});
+  $('anchorTableWrap').querySelectorAll('[data-del-a]').forEach(function(btn){btn.onclick=function(){state.model.anchors.splice(+btn.dataset.delA,1);renderAnchors();draw();};});
+}
+function renderLoads(){
+  var h='<table><thead><tr><th>类型</th><th>大小</th><th>x1</th><th>x2</th><th title="均布荷载的分布宽度 B = x2 − x1">宽度 B</th><th>启用</th><th></th></tr></thead><tbody>';
+  state.model.loads.forEach(function(l,i){
+    var bw=l.type==='uniform'?Math.abs(num(l.x2)-num(l.x1)):0;
+    h+='<tr><td>'+(l.type==='uniform'?'均布 kPa':'集中 kN')+'</td>'+
+      '<td><input data-l="'+i+'" data-k="q" type="number" step="1" value="'+num(l.q)+'"></td>'+
+      '<td><input data-l="'+i+'" data-k="x1" type="number" step="0.5" value="'+num(l.x1)+'"></td>'+
+      '<td><input data-l="'+i+'" data-k="x2" type="number" step="0.5" value="'+num(l.x2)+'"'+(l.type==='uniform'?'':' disabled title="集中荷载无分布宽度"')+'></td>'+
+      (l.type==='uniform'?'<td><input data-l="'+i+'" data-k="B" type="number" step="0.5" min="0" value="'+fmt(bw,2)+'" title="修改后 x2 = x1 + B"></td>':'<td><input type="number" value="0" disabled title="集中荷载无分布宽度"></td>')+
+      '<td><input data-l="'+i+'" data-k="enabled" type="checkbox" '+(l.enabled!==false?'checked':'')+'></td>'+
+      '<td><button data-del-l="'+i+'">×</button></td></tr>';
+  });h+='</tbody></table>';$('loadTableWrap').innerHTML=h;
+  $('loadTableWrap').querySelectorAll('[data-l]').forEach(function(inp){inp.onchange=function(){
+    var l=state.model.loads[+inp.dataset.l],k=inp.dataset.k;
+    if(k==='B'){var w=Math.max(0,num(inp.value,0));l.x2=num(l.x1)+w;}
+    else if(k==='enabled')l[k]=inp.checked;
+    else if(k==='q'||k==='x1'||k==='x2')l[k]=num(inp.value);
+    else l[k]=inp.value;
+    renderLoads();renderTree();draw();
+  };});
+  $('loadTableWrap').querySelectorAll('[data-del-l]').forEach(function(btn){btn.onclick=function(){state.model.loads.splice(+btn.dataset.delL,1);renderLoads();renderTree();draw();};});
+  $('khInput').value=num(state.model.kh);
+}
+function renderConditions(){
+  var h='';(state.conditions||[]).forEach(function(c,i){
+    h+='<div class="cond"><div class="head"><span>'+esc(c.name)+'</span><button data-del-c="'+i+'">×</button></div><div>'+
+      '<label title="计入水位线（地下水）孔压，水位以下重度/强度自动改用饱和参数"><input type="checkbox" data-c="'+i+'" data-k="water" '+(c.water?'checked':'')+'>水</label>'+
+      '<label title="全部土层均改用饱和重度 γsat 与饱和强度 csat、φsat（不勾选水时不计孔压）"><input type="checkbox" data-c="'+i+'" data-k="saturated" '+(c.saturated?'checked':'')+'>饱和</label>'+
+      '<label><input type="checkbox" data-c="'+i+'" data-k="anchors" '+(c.anchors?'checked':'')+'>锚杆</label>'+
+      '<label><input type="checkbox" data-c="'+i+'" data-k="surcharge" '+(c.surcharge?'checked':'')+'>超载</label>'+
+      '<label><input type="checkbox" data-c="'+i+'" data-k="seismic" '+(c.seismic?'checked':'')+'>地震</label>'+
+      '<input data-c="'+i+'" data-k="kh" type="number" step="0.01" value="'+num(c.kh)+'" style="width:52px" title="kh">'+
+      '</div></div>';
+  });$('conditionList').innerHTML=h;
+  $('conditionList').querySelectorAll('[data-c]').forEach(function(inp){inp.onchange=function(){var c=state.conditions[+inp.dataset.c],k=inp.dataset.k;c[k]=inp.type==='checkbox'?inp.checked:(k==='kh'?num(inp.value):inp.value);};});
+  $('conditionList').querySelectorAll('[data-del-c]').forEach(function(btn){btn.onclick=function(){if(state.conditions.length>1){state.conditions.splice(+btn.dataset.delC,1);renderConditions();}};});
+}
+function renderTree(){
+  var m=state.model;
+  var h='<li class="folder">工程：'+esc(m.project)+'</li>';
+  h+='<li class="item"><span>地面线</span><span class="small">'+((m.ground||[]).length)+' 点</span></li>';
+  h+='<li class="item"><span>土层</span><span class="small">'+((m.soils||[]).length)+' 层</span></li>';
+  h+='<li class="item"><span>水位线</span><span class="small">'+((m.water||[]).length)+' 点</span></li>';
+  h+='<li class="item"><span>锚杆</span><span class="small">'+((m.anchors||[]).length)+' 根</span></li>';
+  h+='<li class="item"><span>荷载</span><span class="small">'+((m.loads||[]).length)+' 项</span></li>';
+  if(m.fixedSlip&&m.fixedSlip.length)h+='<li class="item"><span>指定滑面</span><span class="small">'+m.fixedSlip.length+' 点</span></li>';
+  h+='<li class="folder">计算结果</li>';
+  state.results.forEach(function(r,i){
+    var cls=r.pass?'ok':(r.Fs>=1?'warn':'bad');
+    h+='<li class="item '+(i===state.activeResult?'active':'')+'" data-res="'+i+'"><span>'+esc(r.name)+'</span><span class="result-pill '+cls+'">'+(isFinite(r.Fs)?fmt(r.Fs,3):'失败')+'</span></li>';
+  });
+  $('modelTree').innerHTML=h;
+  $('modelTree').querySelectorAll('[data-res]').forEach(function(el){el.onclick=function(){state.activeResult=+el.dataset.res;renderTree();renderResult();fitView();};});
+  $('modelStat').textContent=(m.soils||[]).length+'层 / '+(m.anchors||[]).length+'锚';
+}
+function roleOptions(sel,role){
+  return ['auto:自动识别','ignore:忽略','ground:地面线','outline:最外轮廓(地面+基底)','soil:土层边界','water:水位线','slip:指定滑面','anchor:锚杆线'].map(function(x){
+    var a=x.split(':');return '<option value="'+a[0]+'"'+(role===a[0]?' selected':'')+'>'+a[1]+'</option>';
+  }).join('');
+}
+/* 识别规则（贴合工程剖面 DXF 绘图习惯）：
+   ① 蓝色线（实体色 ACI 5/4、真彩蓝、或所在图层为蓝）→ 水位线
+   ② 最上方贯通的起伏开放折线 → 地面线
+   ③ 包围范围最大、顶点最多的闭合轮廓 → 最外轮廓（上包络作地面线，内部作土层域）
+   ④ 其余一律 → 土层边界（开放线为分层线，闭合多边形为独立土层） */
+function autoEntityRoles(dxf){
+  var roles={},es=dxf.entities||[],b=dxf.bounds||{w:1,h:1};
+  var W=Math.max(1e-6,b.w||1),H=Math.max(1e-6,b.h||1),yTop=b.yMax===undefined?0:b.yMax;
+  es.forEach(function(e){
+    var p=e.points||[];if(p.length<2){roles[e.index]='ignore';return;}
+    if(e.blue){roles[e.index]='water';return;}
+    if(!e.closed&&p.length>=3){
+      var dx=e.w||0,dy=e.h||0,ym=p.reduce(function(s,q){return s+q.y;},0)/p.length;
+      if(dx>=0.7*W&&dy>=Math.max(0.05,0.06*H)&&ym>=yTop-0.55*H){roles[e.index]='ground';}
+    }
+  });
+  var best=null,bs=-1;
+  es.forEach(function(e){
+    if(roles[e.index])return;
+    var p=e.points||[];if(p.length<3)return;
+    var score=((e.w||0)/W)*((e.h||0)/H)*2+p.length*0.002;
+    if(e.closed)score=score*1.6+0.2;
+    if(score>bs){bs=score;best=e;}
+  });
+  if(best)roles[best.index]='outline';
+  es.forEach(function(e){if(!roles[e.index])roles[e.index]='soil';});
+  return roles;
+}
+function deriveGroundFromPolys(polys){
+  var map={};
+  polys.forEach(function(p){(p||[]).forEach(function(q){var k=q.x.toFixed(5);if(map[k]===undefined||q.y>map[k].y)map[k]={x:q.x,y:q.y};});});
+  return Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return a.x-b.x;});
+}
+/* 竖线 x 与闭合多边形的上/下包络交点 */
+function envelopeY(poly,x){
+  var ys=[];
+  for(var i=0;i<poly.length;i++){
+    var a=poly[i],b=poly[(i+1)%poly.length];
+    if((a.x<=x&&b.x>=x)||(b.x<=x&&a.x>=x)){
+      if(Math.abs(b.x-a.x)<1e-9){ys.push(a.y);ys.push(b.y);}
+      else ys.push(a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x));
+    }
+  }
+  if(!ys.length)return null;
+  return {top:Math.max.apply(null,ys),bot:Math.min.apply(null,ys)};
+}
+/* 最外轮廓的上包络即地面线（本 DXF 中“最外的线”为含左右/基底的闭合轮廓） */
+function groundFromOutline(outline){
+  var xs=[],seen={};
+  outline.forEach(function(p){var k=p.x.toFixed(6);if(!seen[k]){seen[k]=1;xs.push(p.x);}});
+  xs.sort(function(a,b){return a-b;});
+  var out=[];xs.forEach(function(x){var e=envelopeY(outline,x);if(e)out.push({x:x,y:e.top});});
+  return out;
+}
+/* 用分层线把外轮廓切分成自上而下互不重叠的土层带 */
+function bandsFromOutline(outline,lines){
+  var xs=outline.map(function(p){return p.x;}),xMin=Math.min.apply(null,xs),xMax=Math.max.apply(null,xs);
+  if(!(xMax-xMin>0.01))return [];
+  var nx=clamp(Math.round((xMax-xMin)/0.4),16,180),sam=[];
+  for(var i=0;i<=nx;i++)sam.push(xMin+(xMax-xMin)*i/nx);
+  var fs=lines.map(function(l){var p=l.slice().sort(function(a,b){return a.x-b.x;});return function(x){return interpPoly(p,x);};});
+  var xm=(xMin+xMax)/2;fs.sort(function(a,b){return b(xm)-a(xm);});
+  var topF=function(x){var e=envelopeY(outline,x);return e?e.top:NaN;};
+  var botF=function(x){var e=envelopeY(outline,x);return e?e.bot:NaN;};
+  var seq=[topF].concat(fs,[botF]),bands=[];
+  for(var k=0;k<seq.length-1;k++){
+    var poly=[],ok=true;
+    for(var j=0;j<sam.length;j++){
+      var e=envelopeY(outline,sam[j]);if(!e){ok=false;break;}
+      poly.push({x:sam[j],y:clamp(num(seq[k](sam[j]),e.top),e.bot,e.top)});
+    }
+    if(!ok)continue;
+    for(var j2=sam.length-1;j2>=0;j2--){
+      var e2=envelopeY(outline,sam[j2]);
+      poly.push({x:sam[j2],y:clamp(num(seq[k+1](sam[j2]),e2.bot),e2.bot,e2.top)});
+    }
+    var mid=envelopeY(outline,xm);
+    if(mid&&seq[k](xm)-seq[k+1](xm)>0.02)bands.push(poly);
+  }
+  return bands;
+}
+function mergePolylines(polys){
+  var all=[];
+  polys.forEach(function(p){(p||[]).forEach(function(q){all.push({x:q.x,y:q.y});});});
+  if(!all.length)return [];
+  all.sort(function(a,b){return a.x-b.x;});
+  var span=Math.max(1e-6,all[all.length-1].x-all[0].x),tol=span*0.01,out=[],grp=[all[0]];
+  for(var i=1;i<all.length;i++){
+    if(Math.abs(all[i].x-grp[grp.length-1].x)<=tol)grp.push(all[i]);
+    else{out.push({x:grp.reduce(function(s,p){return s+p.x;},0)/grp.length,y:grp.reduce(function(s,p){return s+p.y;},0)/grp.length});grp=[all[i]];}
+  }
+  out.push({x:grp.reduce(function(s,p){return s+p.x;},0)/grp.length,y:grp.reduce(function(s,p){return s+p.y;},0)/grp.length});
+  return out;
+}
+function renderLayers(){
+  if(!state.dxf){
+    $('layerList').innerHTML='尚未导入 DXF。';$('entityList').innerHTML='—';
+    $('dxfInfo').textContent='尚未导入 DXF。导入后自动按颜色与几何识别。';return;
+  }
+  var d=state.dxf,b=d.bounds||{w:0,h:0};
+  var cnt={ground:0,outline:0,soil:0,water:0,slip:0,anchor:0,ignore:0,auto:0};
+  d.entities.forEach(function(e){var r=state.entityMap[e.index]||'auto';cnt[r]=(cnt[r]||0)+1;});
+  var blueN=d.entities.filter(function(e){return e.blue;}).length;
+  $('dxfInfo').innerHTML='共 <b>'+d.entities.length+'</b> 个有效实体；比例 1 图单位 = '+fmt(d.scale,5)+' m；换算范围 '+fmt(b.w,2)+' × '+fmt(b.h,2)+' m（$INSUNITS='+(d.header['$INSUNITS']||'未声明')+'）。<br>'+
+    '自动识别：<b>'+blueN+'</b> 条蓝色线→水位线；最外轮廓→地面+基底；其余→土层边界。当前：地面 '+cnt.ground+' / 外轮廓 '+cnt.outline+' / 土层 '+cnt.soil+' / 水位 '+cnt.water+'。可逐条核对下方下拉。';
+  var lh='';Object.keys(d.layers).forEach(function(name){
+    var info=d.layers[name];
+    lh+='<div class="layer-row"><span title="'+esc(JSON.stringify(info.types))+'">'+esc(name)+' ('+info.count+')</span><select data-layer="'+esc(name)+'">'+roleOptions('',state.layerMap[name]||'ignore')+'</select></div>';
+  });
+  $('layerList').innerHTML=lh;
+  $('layerList').querySelectorAll('select[data-layer]').forEach(function(sel){sel.onchange=function(){state.layerMap[sel.dataset.layer]=sel.value;};});
+  var eh='';d.entities.forEach(function(e){
+    var role=state.entityMap[e.index]===undefined?'auto':state.entityMap[e.index];
+    var desc='#'+(e.index+1)+' '+(e.blue?'蓝线 ':'')+(e.points||[]).length+'点 '+fmt(e.bounds.w,1)+'×'+fmt(e.bounds.h,1)+'m'+(e.closed?' 闭合':'');
+    var sw=e.colorHex?'<i style="display:inline-block;width:9px;height:9px;background:'+esc(e.colorHex)+';border:1px solid #94a3b8;vertical-align:middle;margin-right:4px"></i>':'';
+    eh+='<div class="entity-row"><span title="图层 '+esc(e.layer)+'｜ACI '+(e.aci===undefined||e.aci===null?'ByLayer':e.aci)+'｜面积 '+fmt(e.area,1)+'m²">'+sw+esc(desc)+'</span><select data-entity="'+e.index+'">'+roleOptions('',role)+'</select></div>';
+  });
+  $('entityList').innerHTML=eh;
+  $('entityList').querySelectorAll('select[data-entity]').forEach(function(sel){sel.onchange=function(){state.entityMap[sel.dataset.entity]=sel.value;};});
+}
+function applyLayerMap(){
+  if(!state.dxf){toast('请先导入 DXF');return;}
+  var groundLines=[],outlinePolys=[],soilPolys=[],soilLines=[],waterPolys=[],slipPolys=[],anchors=[];
+  function roleOf(e){
+    var r=state.entityMap[e.index];
+    if(r&&r!=='auto')return r;
+    return state.layerMap[e.layer]||'ignore';
+  }
+  state.dxf.entities.forEach(function(e){
+    var role=roleOf(e),p=(e.points||[]).filter(function(q){return isFinite(q.x)&&isFinite(q.y);});
+    if(p.length<2)return;
+    var closed=e.closed||(p.length>3&&dist(p[0],p[p.length-1])<1e-6*Math.max(1,Math.abs(p[0].x)));
+    if(role==='outline')outlinePolys.push(p);
+    else if(role==='ground'){if(closed&&p.length>=3)outlinePolys.push(p);else groundLines.push(p);}
+    else if(role==='soil'){if(closed&&p.length>=3)soilPolys.push(p);else soilLines.push(p);}
+    else if(role==='water')waterPolys.push(p);
+    else if(role==='slip')slipPolys.push(p);
+    else if(role==='anchor'){
+      for(var i=0;i<p.length-1;i++)anchors.push({id:'D'+(anchors.length+1),x1:p[i].x,y1:p[i].y,x2:p[i+1].x,y2:p[i+1].y,T:220,bondL:8,bondD:150,qs:90,K:1.5,enabled:true});
+    }
+  });
+  /* 无独立外轮廓时，把面积最大的闭合土层多边形视为剖面外框 */
+  if(!outlinePolys.length&&soilPolys.length){
+    var big=soilPolys.reduce(function(a,b){return polyArea(b)>polyArea(a)?b:a;});
+    outlinePolys.push(big);soilPolys=soilPolys.filter(function(p){return p!==big;});
+  }
+  /* 地面线：开放地面线 > 外轮廓上包络 > 所有多边形顶点上包络 */
+  var ground=[];
+  if(groundLines.length)ground=mergePolylines(groundLines);
+  else if(outlinePolys.length)ground=mergePolylines(outlinePolys.map(groundFromOutline));
+  else ground=deriveGroundFromPolys(soilPolys.concat(outlinePolys));
+  /* 土层：优先用独立闭合土层多边形；否则用分层线切分外轮廓为互不重叠的带 */
+  var bands=[];
+  if(soilPolys.length)bands=soilPolys.slice();
+  else if(outlinePolys.length)outlinePolys.forEach(function(o){bands=bands.concat(bandsFromOutline(o,soilLines));});
+  if(!bands.length&&ground.length>1){
+    var bot=Math.min.apply(null,ground.map(function(p){return p.y;}))-15;
+    bands=[ground.concat([{x:ground[ground.length-1].x,y:bot},{x:ground[0].x,y:bot}])];
+  }
+  if(ground.length>1)state.model.ground=ground;
+  /* 映射后整体替换为 DXF 几何：未在 DXF 中识别到的水/滑面/锚杆/荷载一律置空，避免示例工程的旧坐标残留把图件与计算范围拉坏 */
+  state.model.water=waterPolys.length?mergePolylines(waterPolys):[];
+  state.model.fixedSlip=slipPolys.length?mergePolylines(slipPolys):[];
+  state.model.anchors=anchors;
+  state.model.loads=[];
+  state.model.kh=0;
+  if(bands.length){
+    state.model.soils=bands.map(function(p,i){
+      var base=SOIL_PRESETS[i%SOIL_PRESETS.length],o=deepClone(base);o.name=base.name;o.polygon=p;return o;
+    });
+  }
+  if(state.model.ground&&state.model.ground.length>1){
+    state.settings.xMin=null;state.settings.xMax=null;state.settings.sliceW=null;
+    if(state.dxfName)state.model.project=state.dxfName;
+    state.settings.dir=detectSlopeDir(state.model);
+    state.results=[];state.activeResult=0;state.dxfMapped=true;
+    syncSettings();renderAll();fitView();
+    toast('映射已应用：地面 '+state.model.ground.length+' 点 / 土层 '+state.model.soils.length+' 层 / 水位 '+state.model.water.length+' 点；滑动方向自动设为'+(state.settings.dir==='left'?'向左滑':'向右滑')+'（土层参数按预置库赋初值，请按勘察报告核对）');
+  }else toast('映射失败：未找到可用地面线或闭合外轮廓');
+}
+function polyArea(p){
+  if(!p||p.length<3)return 0;var A=0;
+  for(var i=0;i<p.length;i++){var q=p[(i+1)%p.length];A+=p[i].x*q.y-q.x*p[i].y;}
+  return Math.abs(A)/2;
+}
+function renderSummary(){
+  var r=state.results[state.activeResult],el=$('summary');
+  if(!r||!isFinite(r.Fs)){$('sumFs').textContent='—';$('sumStatus').textContent=r&&r.error?r.error:'尚未计算';$('sumKv').innerHTML='';return;}
+  $('sumFs').textContent=fmt(r.Fs,3);$('sumFs').style.color=r.pass?'#15803d':'#b91c1c';
+  $('sumStatus').innerHTML='<span class="result-pill '+(r.pass?'ok':'bad')+'">'+(r.pass?'满足':'不满足')+'</span> 目标 Fs='+fmt(r.target,2)+' ｜ '+esc(r.method);
+  $('sumKv').innerHTML='<div class="kv"><span>工况</span><b>'+esc(r.name)+(r.cond&&r.cond.saturated?'（全土层饱和）':'')+(r.cond&&r.cond.water?'（计水位）':'')+'</b></div><div class="kv"><span>下滑力 kN/m</span><b>'+fmt(r.res.drive,1)+'</b></div><div class="kv"><span>抗滑力 kN/m</span><b>'+fmt(r.res.resist,1)+'</b></div><div class="kv"><span>条分数 / 条宽</span><b>'+(r.slices?r.slices.length:0)+(r.slices&&r.slices[0]?' 条 / '+fmt(r.slices[0].b,2)+' m':'')+'</b></div>'+(r.res.warning?'<div class="hint" style="color:#b45309">'+esc(r.res.warning)+'</div>':'');
+}
+function renderResult(){
+  renderSummary();
+  var r=state.results[state.activeResult],box=$('resultContent');
+  if(!r){box.innerHTML='<div class="hint">点击“计算求解”后显示结果。</div>';return;}
+  if(state.resultTab==='rtResult'){
+    if(r.error){box.innerHTML='<div class="hint" style="color:#b91c1c">'+esc(r.error)+'</div>';return;}
+    var s=r.slip.type==='circle'?('圆心 ('+fmt(s0(r.slip.cx),2)+', '+fmt(r.slip.cy,2)+')，半径 '+fmt(r.slip.r,2)+' m'):('折线滑面 '+r.slip.points.length+' 点');
+    box.innerHTML='<div class="note">'+esc(r.name)+' ｜ '+esc(r.method)+' ｜ '+esc(r.norm)+' ｜ 规范目标 Fs='+fmt(r.target,2)+'</div>'+
+      '<div class="grid3"><div><div class="label">安全系数 Fs</div><h2 style="margin:2px 0;color:'+(r.pass?'#15803d':'#b91c1c')+'">'+fmt(r.Fs,3)+'</h2></div><div><div class="label">总下滑力</div><b>'+fmt(r.res.drive,2)+' kN/m</b></div><div><div class="label">总抗滑力</div><b>'+fmt(r.res.resist,2)+' kN/m</b></div></div>'+
+      '<div class="note">滑面：'+esc(s)+'。'+(r.res.warning?esc(r.res.warning):'')+'</div>'+
+      '<div class="hint">画布中橙色曲线为最不利滑面，紫色点为锚杆与滑面交点及发挥轴力。</div>';
+  }else if(state.resultTab==='rtSlices'){
+    if(!r.slices){box.innerHTML='<div class="hint">无条块数据</div>';return;}
+    var h='<table><thead><tr><th>#</th><th>x</th><th>W</th><th>Q</th><th>α°</th><th>u</th><th>c</th><th>φ°</th><th>At</th><th>An</th><th>下滑</th><th>抗滑</th></tr></thead><tbody>';
+    r.slices.forEach(function(s){h+='<tr><td>'+(s.i+1)+'</td><td>'+fmt(s.xm,1)+'</td><td>'+fmt(s.W,1)+'</td><td>'+fmt(s.Q,1)+'</td><td>'+fmt(s.alpha*180/Math.PI,1)+'</td><td>'+fmt(s.u,1)+'</td><td>'+fmt(s.c,1)+'</td><td>'+fmt(s.phi,1)+'</td><td>'+fmt(s.At,1)+'</td><td>'+fmt(s.An,1)+'</td><td>'+fmt(s.drive,1)+'</td><td>'+fmt(sliceResistAt(s,r),1)+'</td></tr>';});
+    box.innerHTML=h+'</tbody></table>';
+  }else if(state.resultTab==='rtAnchors'){
+    var a=r.anchors||[];
+    if(!a.length){box.innerHTML='<div class="hint">当前工况无有效锚杆交点或未启用锚杆。</div>';return;}
+    var h2='<table><thead><tr><th>编号</th><th>交点 x,y</th><th>抗拔力 kN</th><th>发挥轴力 kN</th><th>切向 At</th><th>法向 An</th><th>方向角°</th></tr></thead><tbody>';
+    a.forEach(function(x){h2+='<tr><td>'+esc(x.id)+'</td><td>'+fmt(x.x,2)+', '+fmt(x.y,2)+'</td><td>'+fmt(x.pull,1)+'</td><td>'+fmt(x.T,1)+'</td><td>'+fmt(x.At,1)+'</td><td>'+fmt(x.An,1)+'</td><td>'+fmt(x.angle,1)+'</td></tr>';});
+    box.innerHTML=h2+'</tbody></table>';
+  }else{
+    box.innerHTML='<div id="inlineReport">'+buildReportHTML()+'</div>';
+  }
+}
+function s0(x){return x;}
+function renderAll(){renderTree();renderSoil();renderWater();renderSlip();renderAnchors();renderLoads();renderConditions();renderSummary();renderResult();syncSettings();draw();}
+function syncSettings(){
+  $('methodTop').value=state.settings.method;$('methodSel').value=state.settings.method;
+  $('targetFsTop').value=state.settings.targetFs;$('targetFs').value=state.settings.targetFs;
+  $('normSel').value=state.settings.norm;$('sliceCount').value=state.settings.slices;
+  $('sliceWidth').value=state.settings.sliceW>0?state.settings.sliceW:0;
+  $('gridCx').value=state.settings.gCx;$('gridCy').value=state.settings.gCy;$('gridR').value=state.settings.gR;
+  $('slipDir').value=state.settings.dir;$('gammaW').value=state.settings.gammaW;
+  $('searchXMin').value=state.settings.xMin==null?'':state.settings.xMin;
+  $('searchXMax').value=state.settings.xMax==null?'':state.settings.xMax;
+  var b=autoBounds(state.model);$('searchBoundsHint').textContent='自动范围参考：x '+fmt(b.xMin,1)+' ~ '+fmt(b.xMax,1)+' m';
+}
+
+/* ============================ 计算书图件 ============================ */
+function figView(pts,W,H,pad){
+  var xs=pts.map(function(p){return num(p.x);}),ys=pts.map(function(p){return num(p.y);});
+  var xmin=Math.min.apply(null,xs),xmax=Math.max.apply(null,xs),ymin=Math.min.apply(null,ys),ymax=Math.max.apply(null,ys);
+  var sc=Math.min((W-2*pad-140)/Math.max(1,xmax-xmin),(H-2*pad-40)/Math.max(1,ymax-ymin));
+  if(!isFinite(sc)||sc<=0)sc=1;
+  return {scale:sc,ox:pad-xmin*sc,oy:H-pad+ymin*sc};
+}
+function fp(v,p){return {x:v.ox+num(p.x)*v.scale,y:v.oy-num(p.y)*v.scale};}
+function fpath(c,v,pts,close){
+  if(!pts||pts.length<2)return;var a=fp(v,pts[0]);c.beginPath();c.moveTo(a.x,a.y);
+  for(var i=1;i<pts.length;i++){var b=fp(v,pts[i]);c.lineTo(b.x,b.y);}if(close)c.closePath();
+}
+function figLegend(c,W,H,items,x,y){
+  c.font='12px "Microsoft YaHei",sans-serif';
+  items.forEach(function(it,i){
+    var yy=y+i*20;c.fillStyle=it.color;c.fillRect(x,yy-9,12,12);
+    c.strokeStyle='#94a3b8';c.lineWidth=1;c.strokeRect(x,yy-9,12,12);
+    c.fillStyle='#334155';c.fillText(it.text,x+18,yy+1);
+  });
+}
+function buildReportFigures(){
+  var figs={},m=state.model,r=state.results[state.activeResult];
+  if(typeof document==='undefined'||!document.createElement)return figs;
+  var base=(m.ground||[]).slice();
+  (m.water||[]).forEach(function(p){base.push(p);});
+  (m.soils||[]).forEach(function(s){(s.polygon||[]).forEach(function(p){base.push(p);});});
+  if(!base.length)(m.anchors||[]).forEach(function(a){base.push({x:num(a.x1),y:num(a.y1)},{x:num(a.x2),y:num(a.y2)});});
+  if(!base.length)return figs;
+  /* 图件基准范围以断面主体（地面/水位/土层）为准；仅纳入落在断面附近（±25% 跨度）的锚杆与荷载，避免个别远离断面的对象把比例压成一条线 */
+  var bxs=base.map(function(p){return num(p.x);}),bx0=Math.min.apply(null,bxs),bx1=Math.max.apply(null,bxs),bxm=Math.max(1,bx1-bx0);
+  function nearFig(x){x=num(x);return isFinite(x)&&x>=bx0-0.25*bxm&&x<=bx1+0.25*bxm;}
+  (m.anchors||[]).forEach(function(a){if(nearFig(a.x1)&&nearFig(a.x2)&&isFinite(interpPoly(m.ground,num(a.x1)))&&isFinite(interpPoly(m.ground,num(a.x2))))base.push({x:num(a.x1),y:num(a.y1)},{x:num(a.x2),y:num(a.y2)});});
+  (m.loads||[]).forEach(function(l){
+    if(l.enabled===false)return;
+    [l.x1].concat(l.type==='uniform'?[l.x2]:[]).forEach(function(x){var gy=interpPoly(m.ground,num(x));if(isFinite(gy)&&nearFig(x))base.push({x:num(x),y:gy});});
+  });
+  var W=1100,H=620,pad=58;
+  /* 滑弧圆心纳入图件基准范围，保证圆心、半径线与 Fs 标注完整落在图内 */
+  if(r&&r.slip&&r.slip.type==='circle'&&isFinite(r.slip.cx)&&isFinite(r.slip.cy))base.push({x:r.slip.cx,y:r.slip.cy});
+  function make(kind,drawer){
+    var can=document.createElement('canvas');can.width=W;can.height=H;
+    var c=can.getContext('2d');if(!c)return null;
+    c.fillStyle='#ffffff';c.fillRect(0,0,W,H);
+    var v=figView(base,W,H,pad);
+    try{drawer(c,v);}catch(e){return null;}
+    if(typeof can.toDataURL!=='function')return null;
+    var url=null;try{url=can.toDataURL('image/png');}catch(e){return null;}
+    if(typeof url!=='string'||url.indexOf('data:')!==0)return null;
+    state.figureCache[kind]=can;state.figureCache[url]=can;figs[kind]=url;return url;
+  }
+  function title(c,t){c.fillStyle='#132e5c';c.font='bold 18px "Microsoft YaHei",sans-serif';c.fillText(t,44,38);}
+  function drawSoils(c,v,strong){
+    (m.soils||[]).forEach(function(s){
+      if(!s.polygon||s.polygon.length<3)return;
+      fpath(c,v,s.polygon,true);c.fillStyle=s.color||'#cbd5e1';c.globalAlpha=strong?.78:.42;c.fill();c.globalAlpha=1;
+      c.strokeStyle='#94a3b8';c.lineWidth=1;c.stroke();
+      var cx=s.polygon.reduce(function(a,p){return a+num(p.x);},0)/s.polygon.length;
+      var cy=s.polygon.reduce(function(a,p){return a+num(p.y);},0)/s.polygon.length;
+      var q=fp(v,{x:cx,y:cy});c.fillStyle='#334155';c.font='13px "Microsoft YaHei",sans-serif';c.fillText(s.name||'土层',q.x-18,q.y+4);
+    });
+  }
+  function drawGround(c,v){if((m.ground||[]).length>1){fpath(c,v,m.ground,false);c.strokeStyle='#334155';c.lineWidth=2.6;c.stroke();}}
+  function drawWater(c,v){
+    if((m.water||[]).length>1){fpath(c,v,m.water,false);c.strokeStyle='#0284c7';c.lineWidth=2;c.setLineDash([8,5]);c.stroke();c.setLineDash([]);
+      var q=fp(v,m.water[0]);c.fillStyle='#0284c7';c.font='12px "Microsoft YaHei",sans-serif';c.fillText('水位线',q.x+6,q.y-8);}
+  }
+  function drawLoads(c,v){
+    (m.loads||[]).forEach(function(l){
+      if(l.enabled===false)return;var x1=num(l.x1),x2=l.type==='uniform'?num(l.x2):x1,y=interpPoly(m.ground,x1);
+      if(!isFinite(y)||(l.type==='uniform'&&!isFinite(interpPoly(m.ground,x2))))return; /* 荷载落在断面范围外时不绘制 */
+      var p=fp(v,{x:x1,y:y}),q=fp(v,{x:x2,y:interpPoly(m.ground,x2)}),top=Math.min(p.y,q.y)-loadBarHeight(l.q);
+      c.strokeStyle='#dc2626';c.fillStyle='#dc2626';c.lineWidth=2;
+      if(l.type==='uniform'){
+        c.beginPath();c.moveTo(Math.min(p.x,q.x),top);c.lineTo(Math.max(p.x,q.x),top);c.stroke();
+        for(var i=0;i<=4;i++){var xx=Math.min(p.x,q.x)+(Math.max(p.x,q.x)-Math.min(p.x,q.x))*i/4;
+          var wx=(xx-v.ox)/v.scale,gy=fp(v,{x:wx,y:interpPoly(m.ground,wx)}).y;c.beginPath();c.moveTo(xx,top);c.lineTo(xx,gy);c.stroke();c.beginPath();c.moveTo(xx,gy);c.lineTo(xx-4,gy-7);c.lineTo(xx+4,gy-7);c.closePath();c.fill();}
+        c.font='12px "Microsoft YaHei",sans-serif';c.fillText(fmt(l.q,0)+' kPa',(p.x+q.x)/2-16,top-6);
+      }else{c.beginPath();c.moveTo(p.x,top);c.lineTo(p.x,p.y);c.stroke();c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x-5,p.y-8);c.lineTo(p.x+5,p.y-8);c.closePath();c.fill();c.font='12px "Microsoft YaHei",sans-serif';c.fillText(fmt(l.q,0)+' kN',p.x+5,top-6);}
+    });
+  }
+  function drawAnchors(c,v,withForces){
+    (m.anchors||[]).forEach(function(a){
+      if(a.enabled===false)return;var p=fp(v,{x:num(a.x1),y:num(a.y1)}),q=fp(v,{x:num(a.x2),y:num(a.y2)});
+      c.strokeStyle='#16a34a';c.lineWidth=2.4;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();
+      c.fillStyle='#16a34a';c.beginPath();c.arc(p.x,p.y,4,0,7);c.fill();
+      c.font='12px "Microsoft YaHei",sans-serif';c.fillText(a.id||'A',p.x+5,p.y-6);
+    });
+    if(withForces&&r&&r.anchors)(r.anchors||[]).forEach(function(a){
+      var p=fp(v,a);c.fillStyle='#7c3aed';c.beginPath();c.arc(p.x,p.y,5,0,7);c.fill();
+      c.font='12px "Microsoft YaHei",sans-serif';c.fillText('T='+fmt(a.T,0)+' kN',p.x+7,p.y+14);
+    });
+  }
+  function drawSlip(c,v){
+    if(!r||!r.slip)return;var pts;
+    if(r.slip.type==='circle'){
+      pts=[];var sbb=autoBounds(m),sx0=(r.slip.xMin!==undefined&&isFinite(r.slip.xMin))?r.slip.xMin:sbb.xMin,sx1=(r.slip.xMax!==undefined&&isFinite(r.slip.xMax))?r.slip.xMax:sbb.xMax,n=100;for(var i=0;i<=n;i++){var x=sx0+(sx1-sx0)*i/n,y=slipY(r.slip,x);if(isFinite(y))pts.push({x:x,y:y});}
+      fpath(c,v,pts,false);c.strokeStyle='#ea580c';c.lineWidth=3;c.stroke();
+      if(isFinite(r.Fs)){
+        var cen=fp(v,{x:r.slip.cx,y:r.slip.cy});
+        var xm=(sx0+sx1)/2,ym=slipY(r.slip,xm);if(!isFinite(ym)){xm=sx0;ym=slipY(r.slip,xm);}
+        if(isFinite(ym))annotateSlipCircle(c,cen,fp(v,{x:xm,y:ym}),r.slip.r,r.Fs,r.name,W,H,14);
+        else annotateSlipCircle(c,cen,{x:cen.x+1,y:cen.y},r.slip.r,r.Fs,r.name,W,H,14);
+      }
+      return;
+    }
+    pts=r.slip.points;
+    fpath(c,v,pts,false);c.strokeStyle='#ea580c';c.lineWidth=3;c.stroke();
+    if(isFinite(r.Fs)&&pts&&pts.length>1){
+      var top=pts[0];pts.forEach(function(p){if(num(p.y)>num(top.y))top=p;});
+      var q=fp(v,top),ft='Fs = '+fmt(r.Fs,3)+(r.name?('  '+r.name):'');
+      c.font='bold 19px "Microsoft YaHei",sans-serif';c.textAlign='left';c.textBaseline='alphabetic';
+      var tw=c.measureText(ft).width,tx=q.x+10;if(tx+tw>W-10)tx=Math.max(8,q.x-10-tw);
+      var ty=Math.max(24,q.y-14);
+      c.lineJoin='round';c.lineWidth=4;c.strokeStyle='rgba(255,255,255,.92)';c.strokeText(ft,tx,ty);
+      c.fillStyle='#1d4ed8';c.fillText(ft,tx,ty);
+    }
+  }
+  make('model',function(c,v){title(c,'计算模型与最不利滑面');drawSoils(c,v,false);drawGround(c,v);drawWater(c,v);drawLoads(c,v);drawAnchors(c,v,true);drawSlip(c,v);
+    if(r&&r.slices){c.strokeStyle='rgba(234,88,12,.35)';c.lineWidth=1;r.slices.forEach(function(s){var a=fp(v,{x:s.xm,y:s.top}),b=fp(v,{x:s.xm,y:s.base});c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();});}
+    c.fillStyle=r&&r.pass?'#15803d':'#b91c1c';c.font='bold 16px "Microsoft YaHei",sans-serif';c.textAlign='left';c.fillText(r&&isFinite(r.Fs)?((r.pass?'满足要求':'不满足要求')+'（目标 Fs='+fmt(r.target,2)+'）'):'尚未计算',W-260,40);
+    figLegend(c,W,H,[{color:'#64748b',text:'地面线'},{color:'#0284c7',text:'水位线'},{color:'#ea580c',text:'最不利滑面'},{color:'#2563eb',text:'圆心/半径'},{color:'#16a34a',text:'锚杆'}],W-190,90);
+  });
+  make('soil',function(c,v){title(c,'土层分布与参数');drawSoils(c,v,true);drawGround(c,v);
+    var items=(m.soils||[]).map(function(s){return {color:s.color||'#cbd5e1',text:(s.name||'土层')+' γ='+fmt(s.gamma,1)+' c='+fmt(s.c,1)+' φ='+fmt(s.phi,1)};});
+    figLegend(c,W,H,items,W-330,80);
+  });
+  make('waterload',function(c,v){title(c,'地下水位与荷载布置');drawSoils(c,v,false);drawGround(c,v);drawWater(c,v);drawLoads(c,v);
+    figLegend(c,W,H,[{color:'#0284c7',text:'地下水位'},{color:'#dc2626',text:'地面荷载'}],W-190,90);
+  });
+  make('anchor',function(c,v){title(c,'锚杆布置与抗滑贡献');drawSoils(c,v,false);drawGround(c,v);drawSlip(c,v);drawAnchors(c,v,true);
+    figLegend(c,W,H,[{color:'#16a34a',text:'锚杆体'},{color:'#7c3aed',text:'滑面交点/发挥轴力'}],W-300,90);
+  });
+  if(r&&r.slices){make('slices',function(c,v){title(c,'条块划分与条底倾角');drawSoils(c,v,false);drawGround(c,v);drawSlip(c,v);
+    r.slices.forEach(function(s,idx){var a=fp(v,{x:s.xl,y:s.top}),b=fp(v,{x:s.xr,y:s.base});
+      c.strokeStyle='rgba(234,88,12,.45)';c.lineWidth=1;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+      if(idx%Math.max(1,Math.round(r.slices.length/16))===0){var mid=fp(v,{x:s.xm,y:(s.top+s.base)/2});c.fillStyle='#ea580c';c.font='10px Segoe UI';c.fillText(String(s.i+1),mid.x-5,mid.y);}
+    });
+    c.fillStyle='#475569';c.font='12px "Microsoft YaHei",sans-serif';c.fillText('条分数 '+r.slices.length+'，条宽 '+fmt(r.slices[0]?r.slices[0].b:0,2)+' m',44,H-24);
+  });}
+  return figs;
+}
+/* ============================ 计算书 ============================ */
+function buildReport(){
+  var sections=[],figs=buildReportFigures(),figNo=0;
+  function addFig(kind,caption){
+    if(!figs[kind])return;
+    figNo++;
+    sections.push({type:'image',src:figs[kind],caption:'图 '+figNo+'  '+caption,w:1100,h:620});
+  }
+  sections.push({type:'h1',text:'边坡稳定性计算书'});
+  sections.push({type:'p',text:'工程名称：'+state.model.project+'    生成时间：'+new Date().toLocaleString('zh-CN')});
+  sections.push({type:'p',text:'采用规范：'+state.settings.norm+'    目标安全系数 Fs='+fmt(state.settings.targetFs,2)});
+  sections.push({type:'p',text:'重要提示：本计算书由离线辅助工具生成，属于辅助计算/演示结果，正式设计需人工复核。'});
+  sections.push({type:'h2',text:'1 分析设置'});
+  sections.push({type:'p',text:'计算方法：'+METHODS.filter(function(m){return m.id===state.settings.method;})[0].name+'；条分方式：'+(state.settings.sliceW>0?('固定土条宽度约 '+fmt(state.settings.sliceW,2)+' m（沿滑弧水平投影等分，条数自动确定）'):('沿滑弧水平投影等分 '+state.settings.slices+' 条'))+'；滑动方向：'+(state.settings.dir==='right'?'向右滑':'向左滑')+'；γw='+fmt(state.settings.gammaW,2)+' kN/m³。'});
+  sections.push({type:'p',text:'圆弧搜索：圆心网格 '+state.settings.gCx+'×'+state.settings.gCy+'，半径档数 '+state.settings.gR+'；指定滑面 '+((state.model.fixedSlip||[]).length?'已启用':'未启用')+'。'});
+  addFig('model','计算模型与最不利滑面');
+  sections.push({type:'h2',text:'2 岩土参数'});
+  var st=[['土层','γ','γsat','c','csat','φ','φsat']];
+  state.model.soils.forEach(function(s){st.push([s.name,fmt(s.gamma,1),fmt(s.gammaSat,1),fmt(s.c,1),s.cSat===''||s.cSat===undefined?'—':fmt(s.cSat,1),fmt(s.phi,1),s.phiSat===''||s.phiSat===undefined?'—':fmt(s.phiSat,1)]);});
+  sections.push({type:'table',rows:st});
+  addFig('soil','土层分布与岩土参数');
+  sections.push({type:'h2',text:'3 荷载与支护'});
+  var loadTxt=(state.model.loads||[]).map(function(l){return (l.type==='uniform'?'均布 '+fmt(l.q,1)+' kPa（x='+fmt(l.x1,1)+'~'+fmt(l.x2,1)+'）':'集中 '+fmt(l.q,1)+' kN（x='+fmt(l.x1,1)+'）');}).join('；')||'无';
+  sections.push({type:'p',text:'荷载：'+loadTxt+'；地震水平系数 kh='+fmt(state.model.kh,2)+'。'});
+  addFig('waterload','地下水位与荷载布置');
+  sections.push({type:'p',text:'锚杆：'+((state.model.anchors||[]).length)+' 根（首版仅锚杆支护；挡墙、抗滑桩、加筋土预留未启用）。'});
+  addFig('anchor','锚杆布置与滑面交点抗滑贡献');
+  sections.push({type:'h2',text:'4 工况结果汇总'});
+  var rt=[['工况','方法','Fs','目标','判定','滑面']];
+  state.results.forEach(function(r){rt.push([r.name,r.method,isFinite(r.Fs)?fmt(r.Fs,3):'失败',fmt(r.target,2),r.pass?'满足':'不满足',r.slip?(r.slip.type==='circle'?'圆弧':'折线'):'—']);});
+  sections.push({type:'table',rows:rt});
+  state.results.forEach(function(r,ri){
+    sections.push({type:'h2',text:'5.'+(ri+1)+' '+r.name+' 详细结果'});
+    if(!isFinite(r.Fs)){sections.push({type:'p',text:r.error||'计算失败'});return;}
+    var sz=r.slip.type==='circle'?('圆心 X='+fmt(r.slip.cx,3)+' m，Y='+fmt(r.slip.cy,3)+' m，半径 R='+fmt(r.slip.r,3)+' m'):('折线滑面 '+r.slip.points.length+' 个控制点');
+    sections.push({type:'p',text:'安全系数 Fs='+fmt(r.Fs,3)+'，总下滑力='+fmt(r.res.drive,2)+' kN/m，总抗滑力='+fmt(r.res.resist,2)+' kN/m。'+sz+'。'});
+    var cd=r.cond||{};
+    sections.push({type:'p',text:'工况构成：'+(cd.saturated?'全部土层饱和（γsat、csat、φsat）':'天然参数（γ、c、φ）')+'；'+(cd.water?'计入水位线孔压（水位以下用饱和参数）':'不计水位线孔压')+'；'+(cd.anchors?'计锚杆':'不计锚杆')+'；'+(cd.surcharge?'计荷载':'不计荷载')+'；'+(cd.seismic?'计水平地震 kh='+fmt(cd.kh,2):'不计地震')+'。'+(r.slices&&r.slices.length?('共划分 '+r.slices.length+' 个土条，土条宽度 '+fmt(r.slices[0].b,2)+' m（水平投影）。'):'')});
+    sections.push({type:'p',text:'判定：'+(r.pass?'Fs ≥ '+fmt(r.target,2)+'，满足目标要求。':'Fs < '+fmt(r.target,2)+'，不满足目标要求。')+(r.res.warning?(' 注意：'+r.res.warning):'')});
+    addFig('slices','条块划分与条底倾角（'+r.name+'）');
+    if(r.anchors&&r.anchors.length){
+      var at=[['锚杆','交点X','交点Y','抗拔力','发挥轴力','切向At','法向An']];
+      r.anchors.forEach(function(a){at.push([a.id,fmt(a.x,2),fmt(a.y,2),fmt(a.pull,1),fmt(a.T,1),fmt(a.At,1),fmt(a.An,1)]);});
+      sections.push({type:'h3',text:'锚杆抗滑贡献'});sections.push({type:'table',rows:at});
+    }
+    if(r.slices){
+      var rows=[['条号','x','W','Q','α°','u','c','φ°','At','An','下滑力','抗滑力']];
+      r.slices.forEach(function(s){rows.push([s.i+1,fmt(s.xm,2),fmt(s.W,2),fmt(s.Q,2),fmt(s.alpha*180/Math.PI,1),fmt(s.u,2),fmt(s.c,2),fmt(s.phi,1),fmt(s.At,2),fmt(s.An,2),fmt(s.drive,2),fmt(sliceResistAt(s,r),2)]);});
+      sections.push({type:'h3',text:'条块力学明细（节选前 40 条，完整数据见 CSV）'});
+      sections.push({type:'table',rows:rows.slice(0,41)});
+    }
+  });
+  sections.push({type:'h2',text:'6 说明与限制'});
+  sections.push({type:'p',text:'本工具采用条分法与简化条间力假定，适用于方案阶段辅助比较；未包含有限元、渗流耦合、施工阶段、岩体结构面、挡墙/抗滑桩/加筋土交互计算。正式设计应结合勘察报告、规范条文与专业软件复核。'});
+  return {title:'边坡稳定性计算书',sections:sections};
+}
+function buildReportHTML(){
+  var rep=buildReport(),h='';
+  rep.sections.forEach(function(s){
+    if(s.type==='h1')h+='<h2>'+esc(s.text)+'</h2>';
+    else if(s.type==='h2')h+='<h3>'+esc(s.text)+'</h3>';
+    else if(s.type==='h3')h+='<h4>'+esc(s.text)+'</h4>';
+    else if(s.type==='p')h+='<p>'+esc(s.text)+'</p>';
+    else if(s.type==='image')h+='<figure style="margin:10px 0;text-align:center"><img src="'+esc(s.src)+'" alt="'+esc(s.caption)+'" style="max-width:100%;border:1px solid #d7dee8;border-radius:4px"><figcaption style="font-size:11px;color:#64748b;margin-top:3px">'+esc(s.caption)+'</figcaption></figure>';
+    else if(s.type==='table'){
+      h+='<table><thead><tr>'+s.rows[0].map(function(x){return '<th>'+esc(x)+'</th>';}).join('')+'</tr></thead><tbody>';
+      s.rows.slice(1).forEach(function(row){h+='<tr>'+row.map(function(x){return '<td>'+esc(x)+'</td>';}).join('')+'</tr>';});h+='</tbody></table>';
+    }
+  });return h;
+}
+function showReport(){$('reportPreview').innerHTML=buildReportHTML();$('reportModal').style.display='flex';}
+
+/* ============================ ZIP / DOCX / PDF / 导出 ============================ */
+var crcTable=null;
+function crc32(buf){
+  if(!crcTable){crcTable=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);crcTable[n]=c>>>0;}}
+  var c=0xFFFFFFFF;for(var i=0;i<buf.length;i++)c=crcTable[(c^buf[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;
+}
+function dosDateTime(){var d=new Date();return {time:(d.getHours()<<11)|(d.getMinutes()<<5)|(Math.floor(d.getSeconds()/2)),date:((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()};}
+function zipFiles(files){
+  var enc=new TextEncoder(),parts=[],central=[],offset=0,dt=dosDateTime();
+  files.forEach(function(f){
+    var name=enc.encode(f.name),data=f.data instanceof Uint8Array?f.data:enc.encode(f.data),crc=crc32(data);
+    var local=new Uint8Array(30+name.length),dv=new DataView(local.buffer);
+    dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint16(6,0,true);dv.setUint16(8,0,true);dv.setUint16(10,dt.time,true);dv.setUint16(12,dt.date,true);
+    dv.setUint32(14,crc,true);dv.setUint32(18,data.length,true);dv.setUint32(22,data.length,true);dv.setUint16(26,name.length,true);dv.setUint16(28,0,true);local.set(name,30);
+    parts.push(local,data);
+    var cd=new Uint8Array(46+name.length),c=new DataView(cd.buffer);
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0,true);c.setUint16(10,0,true);c.setUint16(12,dt.time,true);c.setUint16(14,dt.date,true);
+    c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,offset,true);cd.set(name,46);central.push(cd);
+    offset+=local.length+data.length;
+  });
+  var cdSize=central.reduce(function(s,x){return s+x.length;},0),eocd=new Uint8Array(22),e=new DataView(eocd.buffer);
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdSize,true);e.setUint32(16,offset,true);
+  return new Blob(parts.concat(central,[eocd]),{type:'application/octet-stream'});
+}
+function xmlEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c];});}
+function reportToDocx(){
+  var rep=buildReport(),body=[],media=[],imgRels=[],imgNo=0;
+  rep.sections.forEach(function(s){
+    if(s.type==='table'){
+      body.push('<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>');
+      s.rows.forEach(function(row){body.push('<w:tr>'+row.map(function(cell){return '<w:tc><w:p><w:r><w:t xml:space="preserve">'+xmlEsc(cell)+'</w:t></w:r></w:p></w:tc>';}).join('')+'</w:tr>');});
+      body.push('</w:tbl>');
+    }else if(s.type==='image'){
+      var bytes;
+      try{bytes=base64Bytes(s.src);}catch(e){bytes=new Uint8Array(0);}
+      if(bytes&&bytes.length){
+        imgNo++;
+        var cx=5400000,cy=Math.round(cx*(s.h||620)/(s.w||1100)),rid='rId'+(imgNo+1);
+        body.push('<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+imgNo+'" name="图'+imgNo+'"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+imgNo+'" name="图'+imgNo+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>');
+        media.push({name:'word/media/image'+imgNo+'.png',data:bytes});
+        imgRels.push('<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image'+imgNo+'.png"/>');
+      }
+      body.push('<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:rPr><w:sz w:val="18"/><w:color w:val="64748B"/></w:rPr><w:t xml:space="preserve">'+xmlEsc(s.caption||'')+'</w:t></w:r></w:p>');
+    }else{
+      var tag=s.type==='h1'?'Title':(s.type==='h2'?'Heading1':(s.type==='h3'?'Heading2':'Normal'));
+      body.push('<w:p><w:pPr><w:pStyle w:val="'+tag+'"/></w:pPr><w:r><w:t xml:space="preserve">'+xmlEsc(s.text)+'</w:t></w:r></w:p>');
+    }
+  });
+  var doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'+body.join('')+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>';
+  var ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  var rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  var docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+imgRels.join('')+'</Relationships>';
+  return zipFiles([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rels},{name:'word/document.xml',data:doc},{name:'word/_rels/document.xml.rels',data:docRels}].concat(media));
+}
+function jpegSize(b){var i=2;while(i<b.length-9){if(b[i]!==0xFF){i++;continue;}var m=b[i+1];if(m===0xD8||m===0xD9||m===0x01){i+=2;continue;}var len=(b[i+2]<<8)|b[i+3];if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC){return {w:(b[i+7]<<8)|b[i+8],h:(b[i+5]<<8)|b[i+6]};}i+=2+len;}return {w:1240,h:1754};}
+function base64Bytes(dataUrl){var s=dataUrl.split(',')[1],bin=atob(s),out=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+function reportToJPEGs(){
+  var rep=buildReport(),W=1240,H=1754,can=document.createElement('canvas');can.width=W;can.height=H;var c=can.getContext('2d'),pages=[],y=80;
+  function newPage(){if(y>90){pages.push(can.toDataURL('image/jpeg',0.92));}c.fillStyle='#fff';c.fillRect(0,0,W,H);y=80;}
+  function ensure(h){if(y+h>H-80)newPage();}
+  function wrap(text,maxW){var out=[],line='';for(var i=0;i<text.length;i++){var t=line+text[i];if(c.measureText(t).width>maxW&&line){out.push(line);line=text[i];}else line=t;}if(line)out.push(line);return out;}
+  newPage();
+  rep.sections.forEach(function(s){
+    if(s.type==='image'){
+      var im=state.figureCache[s.src],iw=W-160,ih=Math.min(360,Math.round(iw*(s.h||620)/(s.w||1100)));
+      ensure(ih+34);
+      if(im){try{c.drawImage(im,80,y,iw,ih);}catch(e){c.strokeRect(80,y,iw,ih);}}
+      else{c.strokeStyle='#cbd5e1';c.strokeRect(80,y,iw,ih);}
+      y+=ih+6;
+      c.font='14px "Microsoft YaHei",sans-serif';c.fillStyle='#64748b';
+      wrap(s.caption||'',W-160).forEach(function(ln){ensure(20);c.fillText(ln,80,y);y+=18;});
+      y+=8;return;
+    }
+    if(s.type==='table'){
+      var rows=s.rows;rows.forEach(function(row,ri){
+        var txt=row.join('  |  ');c.font='18px "Microsoft YaHei",sans-serif';var lines=wrap(txt,W-160);
+        lines.forEach(function(ln){ensure(26);c.fillStyle=ri===0?'#1e40af':'#1f2937';c.fillText(ln,80,y);y+=26;});
+      });y+=12;return;
+    }
+    var size=s.type==='h1'?34:(s.type==='h2'?26:(s.type==='h3'?21:19));
+    c.font=(s.type==='h1'||s.type==='h2'||s.type==='h3'?'bold ':'')+size+'px "Microsoft YaHei",sans-serif';
+    c.fillStyle=s.type==='h1'?'#132e5c':(s.type==='p'?'#334155':'#1e40af');
+    wrap(s.text,W-160).forEach(function(ln){ensure(size+10);c.fillText(ln,80,y);y+=size+10;});
+    y+=s.type==='p'?8:6;
+  });
+  pages.push(can.toDataURL('image/jpeg',0.92));return pages;
+}
+function buildPDF(dataUrls){
+  var enc=new TextEncoder(),parts=[],offsets=[],len=0;
+  function push(x){var b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length;}
+  function startObj(n){offsets[n]=len;push(n+' 0 obj\n');}
+  push('%PDF-1.4\n');
+  var n=2+dataUrls.length*3,imgIds=[],pageIds=[];
+  for(var i=0;i<dataUrls.length;i++){pageIds.push(3+i*3);imgIds.push(5+i*3);}
+  startObj(1);push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  startObj(2);push('<< /Type /Pages /Kids ['+pageIds.map(function(id){return id+' 0 R';}).join(' ')+'] /Count '+dataUrls.length+' >>\nendobj\n');
+  dataUrls.forEach(function(url,i){
+    var jpg=base64Bytes(url),sz=jpegSize(jpg),pid=pageIds[i],cid=pid+1,iid=imgIds[i];
+    startObj(pid);push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im'+i+' '+iid+' 0 R >> >> /Contents '+cid+' 0 R >>\nendobj\n');
+    var content='q\n595 0 0 842 0 0 cm\n/Im'+i+' Do\nQ\n';
+    startObj(cid);push('<< /Length '+enc.encode(content).length+' >>\nstream\n'+content+'endstream\nendobj\n');
+    startObj(iid);push('<< /Type /XObject /Subtype /Image /Width '+sz.w+' /Height '+sz.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');push(jpg);push('\nendstream\nendobj\n');
+  });
+  var xref=len;push('xref\n0 '+(n+1)+'\n0000000000 65535 f \n');
+  for(var k=1;k<=n;k++)push(String(offsets[k]||0).padStart(10,'0')+' 00000 n \n');
+  push('trailer\n<< /Size '+(n+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function exportDocx(){try{download('边坡稳定性计算书.docx',reportToDocx());toast('Word 计算书已导出');}catch(e){toast('Word 导出失败：'+e.message);}}
+function exportPdf(){try{download('边坡稳定性计算书.pdf',buildPDF(reportToJPEGs()));toast('PDF 计算书已导出');}catch(e){toast('PDF 导出失败：'+e.message);}}
+/* ============================================================
+   DXF 导出：AutoCAD 2007 (AC1021) 完整结构
+   HEADER + TABLES + BLOCKS + ENTITIES + OBJECTS，
+   含句柄 / 属主(330) / 子类标记(100) / 视口与图幅范围；
+   非 ASCII 文本按 \U+XXXX 转义，输出纯 ASCII，避免编码问题。
+   ============================================================ */
+function dxfHexRgb(h){
+  h=String(h||'#ffffff').replace('#','');
+  if(h.length===3)h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2);
+  return [parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0];
+}
+function dxfAci(h){
+  var c=dxfHexRgb(h),r=c[0],g=c[1],b=c[2];
+  var opts=[[1,255,0,0],[2,255,255,0],[3,0,255,0],[4,0,255,255],[5,0,0,255],[6,255,0,255],[7,255,255,255],[8,128,128,128],[30,255,127,0],[140,153,153,153],[150,100,100,100]];
+  var best=7,bd=1e9;
+  for(var i=0;i<opts.length;i++){var o=opts[i],d=(r-o[1])*(r-o[1])+(g-o[2])*(g-o[2])+(b-o[3])*(b-o[3]);if(d<bd){bd=d;best=o[0];}}
+  return best;
+}
+function dxfText(s){
+  s=String(s==null?'':s).replace(/[\r\n]+/g,' ');
+  var out='';
+  for(var i=0;i<s.length;i++){
+    var cc=s.charCodeAt(i);
+    if(cc<32)continue;
+    if(cc>126)out+='\\U+'+('0000'+cc.toString(16).toUpperCase()).slice(-4);
+    else out+=s.charAt(i);
+  }
+  return out;
+}
+function createDxfBuilder(unit){
+  var L=[],hid=0x100,hdr={},layers=[],minX=1e20,minY=1e20,maxX=-1e20,maxY=-1e20;
+  function pair(c,v){L.push(String(c).padStart(3,' '),String(v));}
+  function h(){return (hid++).toString(16).toUpperCase();}
+  function hp(name,code,val){pair(9,name);pair(code,val);hdr[name]=L.length-1;}
+  function patch(name,val){if(hdr[name]!=null)L[hdr[name]]=String(val);}
+  function hp2(name,x,y){pair(9,name);pair(10,x);pair(20,y);hdr[name]=[L.length-3,L.length-1];}
+  function patch2(name,x,y){var p=hdr[name];if(p){L[p[0]]=String(x);L[p[1]]=String(y);}}
+  function hp3(name,x,y,z){pair(9,name);pair(10,x);pair(20,y);pair(30,z);hdr[name]=[L.length-5,L.length-3,L.length-1];}
+  function patch3(name,x,y,z){var p=hdr[name];if(p){L[p[0]]=String(x);L[p[1]]=String(y);L[p[2]]=String(z);}}
+  function bb(x,y){if(x<minX)minX=x;if(y<minY)minY=y;if(x>maxX)maxX=x;if(y>maxY)maxY=y;}
+  function addLayer(name,hex){
+    if(!name||name==='0')return;
+    for(var i=0;i<layers.length;i++)if(layers[i].name===name)return;
+    var c=dxfHexRgb(hex);
+    layers.push({name:name,aci:dxfAci(hex),rgb:(c[0]<<16)|(c[1]<<8)|c[2],handle:h()});
+  }
+  function ent(type,sub,layer,color,data,extra){
+    pair(0,type);pair(5,h());pair(330,'9');pair(100,'AcDbEntity');pair(8,layer||'0');
+    if(color){var c=dxfHexRgb(color);pair(62,dxfAci(color));pair(420,(c[0]<<16)|(c[1]<<8)|c[2]);}
+    pair(100,sub);
+    data.forEach(function(kv){pair(kv[0],kv[1]);});
+    if(extra)extra.forEach(function(kv){pair(kv[0],kv[1]);});
+  }
+  function start(){
+    pair(0,'SECTION');pair(2,'HEADER');
+    pair(9,'$ACADVER');pair(1,'AC1021');
+    pair(9,'$ACADMAINTVER');pair(70,25);
+    pair(9,'$DWGCODEPAGE');pair(3,'ANSI_1252');
+    pair(9,'$INSUNITS');pair(70,unit==='m'?6:4);
+    pair(9,'$MEASUREMENT');pair(70,1);
+    pair(9,'$LUNITS');pair(70,2);pair(9,'$LUPREC');pair(70,4);
+    pair(9,'$CLAYER');pair(8,'0');pair(9,'$TEXTSTYLE');pair(7,'Standard');
+    pair(9,'$CELTYPE');pair(6,'ByLayer');pair(9,'$CECOLOR');pair(62,256);
+    pair(9,'$LTSCALE');pair(40,1.0);pair(9,'$CELTSCALE');pair(40,1.0);
+    pair(9,'$TILEMODE');pair(70,1);pair(9,'$FILLMODE');pair(70,1);
+    pair(9,'$QTEXTMODE');pair(70,0);pair(9,'$ATTMODE');pair(70,1);
+    hp3('$EXTMIN',1e20,1e20,1e20);
+    hp3('$EXTMAX',-1e20,-1e20,-1e20);
+    hp2('$LIMMIN',0,0);
+    hp2('$LIMMAX',420,297);
+    hp2('$VIEWCTR',0,0);
+    hp('$VIEWSIZE',40,100);
+    hp('$HANDSEED',5,'FFFF');
+    pair(0,'ENDSEC');
+
+    pair(0,'SECTION');pair(2,'TABLES');
+    pair(0,'TABLE');pair(2,'VPORT');pair(5,'1');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,1);
+    pair(0,'VPORT');pair(5,'25');pair(330,'1');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbViewportTableRecord');
+    pair(2,'*Active');pair(70,0);
+    /* 注意：VPORT 的 10/20、11/21 是视口在图纸空间中的归一化角点（固定 0,0 ~ 1,1），
+       不是模型坐标！模型坐标只能写 12/22（视图中心）与 40（视图高度），
+       否则 AutoCAD 打开后视图会被推到错误位置（图形偏移/看似空白）。 */
+    pair(10,0);pair(20,0);
+    pair(11,1);pair(21,1);
+    pair(12,0);var vpCX=L.length-1;
+    pair(22,0);var vpCY=L.length-1;
+    pair(13,0);pair(23,0);
+    pair(14,0.5);pair(24,0.5);pair(15,0.5);pair(25,0.5);pair(16,0);pair(26,0);pair(36,1);
+    pair(17,0);pair(27,0);pair(37,0);
+    pair(40,100);var vpH=L.length-1;
+    pair(41,1.6);pair(42,50);pair(43,0);pair(44,0);
+    pair(50,0);pair(51,0);pair(71,0);pair(72,1000);pair(73,1);pair(74,3);
+    pair(75,0);pair(76,0);pair(77,0);pair(78,0);pair(281,0);pair(65,0);pair(146,0);
+    pair(110,0);pair(120,0);pair(130,0);pair(111,1);pair(121,0);pair(131,0);pair(112,0);pair(122,1);pair(132,0);pair(79,0);
+    hdr.VP={cx:vpCX,cy:vpCY,h:vpH};
+    pair(0,'ENDTAB');
+
+    pair(0,'TABLE');pair(2,'LTYPE');pair(5,'2');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,3);
+    [['ByBlock','22'],['ByLayer','21'],['Continuous','20']].forEach(function(a){
+      pair(0,'LTYPE');pair(5,a[1]);pair(330,'2');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbLinetypeTableRecord');
+      pair(2,a[0]);pair(70,0);pair(3,'');pair(72,65);pair(73,0);pair(40,0);
+    });
+    pair(0,'ENDTAB');
+
+    pair(0,'TABLE');pair(2,'LAYER');pair(5,'3');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,1+layers.length);
+    pair(0,'LAYER');pair(5,'23');pair(330,'3');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbLayerTableRecord');
+    pair(2,'0');pair(70,0);pair(62,7);pair(6,'Continuous');pair(370,-3);pair(390,'F');
+    layers.forEach(function(l){
+      pair(0,'LAYER');pair(5,l.handle);pair(330,'3');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbLayerTableRecord');
+      pair(2,l.name);pair(70,0);pair(62,l.aci);pair(6,'Continuous');pair(370,-3);pair(390,'F');
+      if(l.rgb!==0xFFFFFF)pair(420,l.rgb);
+    });
+    pair(0,'ENDTAB');
+
+    pair(0,'TABLE');pair(2,'STYLE');pair(5,'4');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,1);
+    pair(0,'STYLE');pair(5,'24');pair(330,'4');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbTextStyleTableRecord');
+    /* 中文字体：必须用 TrueType .ttf（仿宋 simfang.ttf）。实测 AutoCAD 2026 按文件名加载 .ttc 字体集（simsun.ttc / msyh.ttc）会失败并回退成无中文字形的 SHX，
+       汉字显示为 ????；simfang.ttf / simhei.ttf 可正常显示中文。 */
+    pair(2,'Standard');pair(70,0);pair(40,0);pair(41,1);pair(50,0);pair(71,0);pair(42,2.5);pair(3,'simfang.ttf');pair(4,'');
+    pair(0,'ENDTAB');
+
+    pair(0,'TABLE');pair(2,'VIEW');pair(5,'5');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,0);pair(0,'ENDTAB');
+    pair(0,'TABLE');pair(2,'UCS');pair(5,'6');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,0);pair(0,'ENDTAB');
+    pair(0,'TABLE');pair(2,'APPID');pair(5,'7');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,1);
+    pair(0,'APPID');pair(5,'1F');pair(330,'7');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbRegAppTableRecord');
+    pair(2,'ACAD');pair(70,0);
+    pair(0,'ENDTAB');
+
+    pair(0,'TABLE');pair(2,'DIMSTYLE');pair(5,'2A');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,1);
+    pair(100,'AcDbDimStyleTable');pair(71,0);
+    pair(0,'DIMSTYLE');pair(105,'2B');pair(330,'2A');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbDimStyleTableRecord');
+    pair(2,'Standard');pair(70,0);pair(340,'24');
+    pair(0,'ENDTAB');
+
+    pair(0,'TABLE');pair(2,'BLOCK_RECORD');pair(5,'8');pair(330,'0');pair(100,'AcDbSymbolTable');pair(70,2);
+    pair(0,'BLOCK_RECORD');pair(5,'9');pair(330,'8');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbBlockTableRecord');
+    /* 340 = 布局(LAYOUT)句柄：*Model_Space -> C，*Paper_Space -> D（不能填 BLOCK 实体句柄 1B/1C） */
+    pair(2,'*Model_Space');pair(340,'C');pair(70,0);pair(280,1);pair(281,0);
+    pair(0,'BLOCK_RECORD');pair(5,'1A');pair(330,'8');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbBlockTableRecord');
+    pair(2,'*Paper_Space');pair(340,'D');pair(70,0);pair(280,1);pair(281,0);
+    pair(0,'ENDTAB');
+    pair(0,'ENDSEC');
+
+    pair(0,'SECTION');pair(2,'BLOCKS');
+    [['*Model_Space','9','1B','1D',0],['*Paper_Space','1A','1C','1E',1]].forEach(function(a){
+      pair(0,'BLOCK');pair(5,a[2]);pair(330,a[1]);pair(100,'AcDbEntity');if(a[4])pair(67,1);pair(8,'0');pair(100,'AcDbBlockBegin');
+      pair(2,a[0]);pair(70,0);pair(10,0);pair(20,0);pair(30,0);pair(3,a[0]);pair(1,'');
+      pair(0,'ENDBLK');pair(5,a[3]);pair(330,a[1]);pair(100,'AcDbEntity');if(a[4])pair(67,1);pair(8,'0');pair(100,'AcDbBlockEnd');
+    });
+    pair(0,'ENDSEC');
+    pair(0,'SECTION');pair(2,'ENTITIES');
+  }
+  function end(){
+    if(minX>maxX){minX=-10;minY=-10;maxX=10;maxY=10;}
+    var pad=Math.max(maxX-minX,maxY-minY)*0.08+1e-3;
+    var x0=minX-pad,y0=minY-pad,x1=maxX+pad,y1=maxY+pad;
+    var cx=(x0+x1)/2,cy=(y0+y1)/2,aspect=1.6;
+    /* AutoCAD 打开 DXF 时按自身窗口宽高比显示视图：固定左下角 (x0,y0)、视图高度取 40。
+       若 40 按 1.6 的宽高比推算，窗口较窄（<1.6）时右侧会被裁掉；
+       这里按 1.35 的保守宽高比推算高度，任何常见窗口下整幅图都在视野内。 */
+    var vh=Math.max((x1-x0)/1.35,(y1-y0));
+    patch3('$EXTMIN',minX.toFixed(4),minY.toFixed(4),'0.0000');
+    patch3('$EXTMAX',maxX.toFixed(4),maxY.toFixed(4),'0.0000');
+    patch2('$LIMMIN',x0.toFixed(4),y0.toFixed(4));
+    patch2('$LIMMAX',x1.toFixed(4),y1.toFixed(4));
+    L[hdr.VP.cx]=cx.toFixed(4);
+    L[hdr.VP.cy]=cy.toFixed(4);
+    L[hdr.VP.h]=vh.toFixed(4);
+    patch2('$VIEWCTR',cx.toFixed(4),cy.toFixed(4));patch('$VIEWSIZE',vh.toFixed(4));
+    patch('$HANDSEED',(hid+1).toString(16).toUpperCase());
+    pair(0,'ENDSEC');
+    pair(0,'SECTION');pair(2,'OBJECTS');
+    pair(0,'DICTIONARY');pair(5,'A');pair(330,'0');pair(100,'AcDbDictionary');pair(281,1);
+    pair(3,'ACAD_GROUP');pair(350,'30');
+    pair(3,'ACAD_LAYOUT');pair(350,'B');
+    pair(3,'ACAD_PLOTSTYLENAME');pair(350,'E');
+    pair(0,'DICTIONARY');pair(5,'30');pair(330,'A');pair(100,'AcDbDictionary');pair(281,1);
+    pair(0,'DICTIONARY');pair(5,'B');pair(330,'A');pair(100,'AcDbDictionary');pair(281,1);
+    pair(3,'Model');pair(350,'C');pair(3,'Layout1');pair(350,'D');
+    [['C','Model','9','1'],['D','Layout1','1A','0']].forEach(function(a){
+      pair(0,'LAYOUT');pair(5,a[0]);pair(330,'B');pair(100,'AcDbPlotSettings');
+      pair(1,'');pair(4,'A3');pair(6,'');pair(40,7.5);pair(41,20);pair(42,7.5);pair(43,20);
+      pair(44,420);pair(45,297);pair(46,0);pair(47,0);pair(48,0);pair(49,0);pair(140,0);pair(141,0);
+      pair(142,1);pair(143,1);pair(70,1024);pair(72,1);pair(73,0);pair(74,5);pair(7,'');pair(75,16);
+      pair(76,0);pair(77,2);pair(78,300);pair(147,1);pair(148,0);pair(149,0);
+      pair(100,'AcDbLayout');pair(1,a[1]);pair(70,1);pair(71,Number(a[3]));
+      pair(10,0);pair(20,0);pair(11,420);pair(21,297);pair(12,0);pair(22,0);pair(32,0);
+      pair(14,1e20);pair(24,1e20);pair(34,1e20);pair(15,-1e20);pair(25,-1e20);pair(35,-1e20);
+      pair(146,0);pair(13,0);pair(23,0);pair(33,0);pair(16,1);pair(26,0);pair(36,0);
+      pair(17,0);pair(27,1);pair(37,0);pair(76,1);pair(330,a[2]);
+    });
+    pair(0,'ACDBDICTIONARYWDFLT');pair(5,'E');pair(330,'A');pair(100,'AcDbDictionary');pair(281,1);
+    pair(3,'Normal');pair(350,'F');pair(100,'AcDbDictionaryWithDefault');pair(340,'F');
+    pair(0,'ACDBPLACEHOLDER');pair(5,'F');pair(330,'E');
+    pair(0,'ENDSEC');
+    pair(0,'EOF');
+    return L.join('\r\n')+'\r\n';
+  }
+  function line(a,b,layer,color){
+    bb(a[0],a[1]);bb(b[0],b[1]);
+    ent('LINE','AcDbLine',layer,color,[[10,a[0].toFixed(4)],[20,a[1].toFixed(4)],[30,0],[11,b[0].toFixed(4)],[21,b[1].toFixed(4)],[31,0]]);
+  }
+  function poly(pts,layer,color,closed){
+    if(!pts||pts.length<2)return;
+    pts.forEach(function(pt){bb(pt[0],pt[1]);});
+    var data=[[90,pts.length],[70,closed?1:0]];
+    pts.forEach(function(pt){data.push([10,pt[0].toFixed(4)],[20,pt[1].toFixed(4)]);});
+    ent('LWPOLYLINE','AcDbPolyline',layer,color,data);
+  }
+  function text(s,x,y,height,layer,color){
+    var raw=String(s==null?'':s);
+    if(!raw.trim())return;
+    if(!(height>0))height=0.3;
+    /* 图元范围按原始字符估算（中文按 1.0 字高、ASCII 按 0.6 字高），不能用转义后的 \U+XXXX 长度 */
+    var w=0;
+    for(var i=0;i<raw.length;i++)w+=(raw.charCodeAt(i)>126?1.0:0.6)*height;
+    bb(x,y);bb(x+w,y+height*1.1);
+    var e=dxfText(raw);
+    if(!e.trim())return;
+    ent('TEXT','AcDbText',layer,color,[[10,x.toFixed(4)],[20,y.toFixed(4)],[30,0],[40,height.toFixed(4)],[1,e],[50,0],[41,1.0],[51,0],[7,'Standard'],[71,0],[72,0],[11,x.toFixed(4)],[21,y.toFixed(4)],[31,0]],[[100,'AcDbText'],[73,0]]);
+  }
+  return {start:start,end:end,addLayer:addLayer,line:line,poly:poly,text:text};
+}
+function polyCentroid(pts){
+  var a=0,cx=0,cy=0,n=pts.length;
+  for(var i=0;i<n;i++){
+    var p=pts[i],q=pts[(i+1)%n],f=p[0]*q[1]-q[0]*p[1];
+    a+=f;cx+=(p[0]+q[0])*f;cy+=(p[1]+q[1])*f;
+  }
+  if(Math.abs(a)<1e-9){var sx=0,sy=0;pts.forEach(function(p){sx+=p[0];sy+=p[1];});return [sx/n,sy/n];}
+  return [cx/(3*a),cy/(3*a)];
+}
+function buildModelDXF(){
+  var m=state.model,D=createDxfBuilder('m');
+  var soilCols=['#b08968','#7f9bb8','#8fae7e','#c08a9b','#6fa39b','#a78bbd','#c2aa72','#8497b5'];
+  var C_GROUND='#3b2f2f',C_WATER='#1c7ed6',C_SLIP='#e03131',C_ANCHOR='#7048e8',C_LOAD='#f08c00';
+  D.addLayer('GROUND',C_GROUND);D.addLayer('WATER',C_WATER);D.addLayer('CRITICAL_SLIP',C_SLIP);
+  D.addLayer('ANCHOR',C_ANCHOR);D.addLayer('LOAD',C_LOAD);
+  (m.soils||[]).forEach(function(s,i){D.addLayer('SOIL_'+(i+1),soilCols[i%soilCols.length]);});
+  D.start();
+  function toP(p){return [num(p.x),num(p.y)];}
+  var allPts=[];
+  (m.ground||[]).forEach(function(p){var q=toP(p);if(isFinite(q[0])&&isFinite(q[1]))allPts.push(q);});
+  (m.soils||[]).forEach(function(s){(s.polygon||[]).forEach(function(p){var q=toP(p);if(isFinite(q[0])&&isFinite(q[1]))allPts.push(q);});});
+  var bx0=1e20,bx1=-1e20,by0=1e20,by1=-1e20;
+  allPts.forEach(function(p){if(p[0]<bx0)bx0=p[0];if(p[0]>bx1)bx1=p[0];if(p[1]<by0)by0=p[1];if(p[1]>by1)by1=p[1];});
+  var span=Math.max(bx1-bx0,by1-by0)||10;
+  var th=Math.max(0.15,span*0.022);
+
+  var ground=(m.ground||[]).map(toP).filter(function(p){return isFinite(p[0])&&isFinite(p[1]);});
+  if(ground.length>1)D.poly(ground,'GROUND',C_GROUND,false);
+  var water=(m.water||[]).map(toP).filter(function(p){return isFinite(p[0])&&isFinite(p[1]);});
+  if(water.length>1)D.poly(water,'WATER',C_WATER,false);
+
+  (m.soils||[]).forEach(function(s,i){
+    var pts=(s.polygon||[]).map(toP).filter(function(p){return isFinite(p[0])&&isFinite(p[1]);});
+    if(pts.length<3)return;
+    var layer='SOIL_'+(i+1),col=soilCols[i%soilCols.length];
+    D.poly(pts,layer,col,true);
+    var c=polyCentroid(pts);
+    D.text((i+1)+' '+(s.name||('土层'+(i+1))),c[0],c[1],th,layer,col);
+  });
+
+  (m.anchors||[]).forEach(function(a,i){
+    if(a.enabled===false)return;
+    var p1=[num(a.x1),num(a.y1)],p2=[num(a.x2),num(a.y2)];
+    if(!isFinite(p1[0])||!isFinite(p1[1])||!isFinite(p2[0])||!isFinite(p2[1]))return;
+    D.line(p1,p2,'ANCHOR',C_ANCHOR);
+    D.text((a.id||('A'+(i+1)))+'  T='+fmt(num(a.T),0)+'kN',(p1[0]+p2[0])/2+th*0.4,(p1[1]+p2[1])/2,th,'ANCHOR',C_ANCHOR);
+  });
+
+  (m.loads||[]).forEach(function(l){
+    if(l.enabled===false)return;
+    var q=num(l.q);if(!(q>0))return;
+    if(l.type==='uniform'){
+      var x1=num(l.x1),x2=num(l.x2);if(x2<x1){var tmp=x1;x1=x2;x2=tmp;}
+      var y1=interpPoly(m.ground,x1),y2=interpPoly(m.ground,x2);
+      if(!isFinite(y1)||!isFinite(y2)||!(x2>x1))return;
+      var h=Math.max(th*1.2,Math.min(span*0.16,q*0.02+th));
+      D.poly([[x1,y1+h],[x2,y2+h]],'LOAD',C_LOAD,false);
+      var na=Math.max(2,Math.min(9,Math.round((x2-x1)/Math.max(0.3,span/22))+1));
+      for(var k=0;k<na;k++){
+        var xs=na===1?(x1+x2)/2:x1+(x2-x1)*k/(na-1),yg=interpPoly(m.ground,xs);
+        if(!isFinite(yg))continue;
+        D.line([xs,yg+h],[xs,yg],'LOAD',C_LOAD);
+        D.line([xs,yg],[xs-th*0.45,yg+th*0.9],'LOAD',C_LOAD);
+        D.line([xs,yg],[xs+th*0.45,yg+th*0.9],'LOAD',C_LOAD);
+      }
+      D.text('q='+fmt(q,1)+'kPa',(x1+x2)/2,(y1+y2)/2+h+th*0.4,th,'LOAD',C_LOAD);
+    }else{
+      var xp=num(l.x1),ygp=interpPoly(m.ground,xp);
+      if(!isFinite(ygp)||!isFinite(xp))return;
+      var hp=Math.max(th*1.5,Math.min(span*0.18,q*0.015+th));
+      D.line([xp,ygp+hp],[xp,ygp],'LOAD',C_LOAD);
+      D.line([xp,ygp],[xp-th*0.55,ygp+th*1.1],'LOAD',C_LOAD);
+      D.line([xp,ygp],[xp+th*0.55,ygp+th*1.1],'LOAD',C_LOAD);
+      D.text('P='+fmt(q,1)+'kN',xp+th*0.7,ygp+hp,th,'LOAD',C_LOAD);
+    }
+  });
+
+  var r=state.results[state.activeResult],pts=[],slipLabel='';
+  if(r&&r.slip){
+    if(r.slip.type==='circle'){
+      var hits=circleGroundHits(m.ground,r.slip.cx,r.slip.cy,r.slip.r);
+      var xa=hits.length>=2?hits[0]:num(r.slip.xMin),xb=hits.length>=2?hits[hits.length-1]:num(r.slip.xMax);
+      if(isFinite(xa)&&isFinite(xb)&&xb>xa){
+        var np=120;
+        for(var i2=0;i2<=np;i2++){var xq=xa+(xb-xa)*i2/np,yq=slipY(r.slip,xq);if(isFinite(yq))pts.push([xq,yq]);}
+      }
+      slipLabel='Fs='+fmt(r.Fs,3)+'  R='+fmt(r.slip.r,2)+'m  '+(r.name||'');
+      if(pts.length>1)D.poly(pts,'CRITICAL_SLIP',C_SLIP,false);
+      D.text(slipLabel,r.slip.cx,r.slip.cy,th*1.1,'CRITICAL_SLIP',C_SLIP);
+    }else if(r.slip.points&&r.slip.points.length>1){
+      pts=r.slip.points.map(toP).filter(function(p){return isFinite(p[0])&&isFinite(p[1]);});
+      if(pts.length>1){
+        D.poly(pts,'CRITICAL_SLIP',C_SLIP,false);
+        var lo=pts[0],hi=pts[0];
+        pts.forEach(function(p){if(p[0]<lo[0])lo=p;if(p[0]>hi[0])hi=p;});
+        D.text('Fs='+fmt(r.Fs,3)+'  '+(r.name||''),(lo[0]+hi[0])/2,Math.max(lo[1],hi[1])-th*1.6,th*1.1,'CRITICAL_SLIP',C_SLIP);
+      }
+    }
+  }else if(m.fixedSlip&&m.fixedSlip.length>1){
+    var fp=m.fixedSlip.map(toP).filter(function(p){return isFinite(p[0])&&isFinite(p[1]);});
+    if(fp.length>1)D.poly(fp,'CRITICAL_SLIP',C_SLIP,false);
+  }
+  return D.end();
+}
+function exportDXF(){
+  try{
+    var s=buildModelDXF();
+    download('边坡模型与滑面.dxf',new Blob([s],{type:'application/dxf'}));toast('DXF 已导出（AutoCAD 2007+ / AC1021 · 中文仿宋）');
+  }catch(e){toast('DXF 导出失败：'+e.message);}
+}
+
+function exportCSV(){
+  var rows=[['工况','条号','x','W','Q','alpha_deg','u_kPa','c_kPa','phi_deg','At_kN','An_kN','drive_kN','resist_kN','Fs']];
+  state.results.forEach(function(r){(r.slices||[]).forEach(function(s){rows.push([r.name,s.i+1,fmt(s.xm,3),fmt(s.W,3),fmt(s.Q,3),fmt(s.alpha*180/Math.PI,3),fmt(s.u,3),fmt(s.c,3),fmt(s.phi,2),fmt(s.At,3),fmt(s.An,3),fmt(s.drive,3),fmt(sliceResistAt(s,r),3),fmt(r.Fs,4)]);});});
+  var csv='\uFEFF'+rows.map(function(r){return r.map(function(x){return '"'+String(x).replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
+  download('边坡条块明细.csv',new Blob([csv],{type:'text/csv;charset=utf-8'}));toast('CSV 已导出');
+}
+function exportJSON(){var data={version:2,model:state.model,settings:state.settings,conditions:state.conditions,results:state.results.map(function(r){return {name:r.name,cond:r.cond,Fs:r.Fs,pass:r.pass,method:r.method,norm:r.norm,slip:r.slip,anchors:r.anchors};})};download('边坡项目.json',new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));toast('JSON 已导出');}
+function loadProject(obj){
+  state.dxfMapped=false;
+  if(obj.model)state.model=obj.model;if(obj.settings)state.settings=Object.assign(state.settings,obj.settings);
+  if(state.settings.sliceW===undefined)state.settings.sliceW=null;
+  if(obj.conditions&&obj.conditions.length){
+    state.conditions=obj.conditions.map(function(c){var o=Object.assign({},c);if(o.saturated===undefined)o.saturated=false;if(o.kh===undefined)o.kh=0;return o;});
+  }
+  state.results=[];state.activeResult=0;renderMethodSelects();renderAll();fitView();toast('项目已载入');
+}
+
+/* ============================ 事件与初始化 ============================ */
+function bindEvents(){
+  $('btnSample').onclick=function(){state.model=defaultModel();state.settings=defaultSettings();state.settings.dir=detectSlopeDir(state.model);state.conditions=[{name:'天然工况',water:false,saturated:false,anchors:true,surcharge:true,seismic:false,kh:0},{name:'饱和工况',water:false,saturated:true,anchors:true,surcharge:true,seismic:false,kh:0}];state.results=[];state.dxf=null;state.dxfName='';state.layerMap={};state.entityMap={};state.dxfMapped=false;setTool('pan');renderLayers();renderMethodSelects();renderAll();fitView();toast('示例工程已加载');};
+  $('btnImportDxf').onclick=function(){$('fileDxf').click();};
+  $('fileDxf').onchange=function(e){
+    var f=e.target.files[0];if(!f)return;var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        state.dxf=parseDXF(rd.result);
+        state.dxfName=(f.name||'').replace(/\.[^.]+$/,'');
+        var lc=state.dxf.layerColors||{},auto={};
+        Object.keys(state.dxf.layers).forEach(function(n){
+          var l=n.toLowerCase(),li=lc[n]||{};
+          if(blueFromACI(li.color)||blueFromTrue(li.trueColor)||/water|水位|gw|地下水位|浸润/.test(l))auto[n]='water';
+          else if(/slip|滑面|slide/.test(l))auto[n]='slip';
+          else if(/anchor|锚|bolt/.test(l))auto[n]='anchor';
+          else if(/soil|土层|地层|strata|layer/.test(l))auto[n]='soil';
+          else if(/ground|坡面|地面|surface|terrain/.test(l))auto[n]='ground';
+          else auto[n]='ignore';
+        });
+        state.layerMap=auto;state.entityMap=autoEntityRoles(state.dxf);
+        if($('dxfScaleSel'))$('dxfScaleSel').value='auto';
+        renderLayers();
+        var rr=state.entityMap,nw=0,no=0,ns=0;
+        state.dxf.entities.forEach(function(e){var r=rr[e.index];if(r==='water')nw++;else if(r==='outline')no++;else if(r==='soil')ns++;});
+        toast('DXF 已解析：'+state.dxf.entities.length+' 实体，自动识别 水位 '+nw+' / 外轮廓 '+no+' / 土层 '+ns+'，请核对后点“应用映射”');
+      }catch(err){toast('DXF 解析失败：'+err.message);}
+    };
+    rd.readAsText(f);e.target.value='';
+  };
+  $('btnAutoEntity').onclick=function(){if(!state.dxf){toast('请先导入 DXF');return;}state.entityMap=autoEntityRoles(state.dxf);renderLayers();toast('已按蓝色线→水位、最外轮廓→地面、其余→土层重新识别');};
+  $('dxfScaleSel').onchange=function(){
+    if(!state.dxf){toast('请先导入 DXF');return;}
+    var v=this.value,sc=v;
+    if(v==='custom'){var s=prompt('输入 1 个绘图单位 = ? 米（例如 0.001 表示毫米）','1');if(s===null)return;sc=num(s,1);}
+    state.dxf=parseDXF(state.dxf.text,{scale:sc==='auto'?'auto':num(sc,1)});
+    renderLayers();toast('比例已改为 1 图单位 = '+fmt(state.dxf.scale,5)+' m，请点击“应用映射”');
+  };
+  $('btnApplyLayer').onclick=applyLayerMap;
+  $('btnImportJson').onclick=function(){$('fileJson').click();};
+  $('fileJson').onchange=function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{loadProject(JSON.parse(rd.result));}catch(err){toast('JSON 载入失败：'+err.message);}};rd.readAsText(f);e.target.value='';};
+  $('btnAddSoil').onclick=function(){
+    var p=deepClone(SOIL_PRESETS[state.model.soils.length%SOIL_PRESETS.length]);
+    p.name=p.name+'（副本）';p.polygon=(state.model.soils[0]||{}).polygon||[];
+    state.model.soils.push(p);renderSoil();renderTree();draw();
+  };
+  $('btnResetSoil').onclick=function(){state.model.soils=defaultSoils();renderSoil();renderTree();draw();toast('已恢复 5 层常用土层');};
+  $('btnApplyWater').onclick=function(){state.model.water=parsePoints($('waterText').value);renderWater();renderTree();draw();};
+  $('btnAddAnchorRow').onclick=function(){state.model.anchors.push({id:'A'+(state.model.anchors.length+1),x1:20,y1:15,x2:10,y2:7,T:220,bondL:8,bondD:150,qs:90,K:1.5,enabled:true});renderAnchors();renderTree();draw();};
+  $('btnDrawAnchor').onclick=function(){setTool('anchor');toast('请在画布上依次点击锚头和锚尾');};
+  $('btnAddLoad').onclick=function(){var q=num(($('loadQDefault')||{}).value,20);state.model.loads.push({type:'uniform',q:q,x1:2,x2:10,enabled:true});renderLoads();renderTree();draw();};
+  $('btnAddPointLoad').onclick=function(){var q=num(($('loadQDefault')||{}).value,100);state.model.loads.push({type:'point',q:q,x1:15,x2:15,enabled:true});renderLoads();renderTree();draw();};
+  $('btnDrawLoadU').onclick=function(){setTool('loadU');toast('在画布上按住拖动绘制荷载范围');};
+  $('btnDrawLoadP').onclick=function(){setTool('loadP');toast('在画布上点击放置集中荷载');};
+  $('snapTol').onchange=function(){state.snapTol=clamp(num(this.value,10),4,30);this.value=state.snapTol;draw();};
+  $('khInput').onchange=function(){state.model.kh=num(this.value);};
+  $('btnAddCond').onclick=function(){state.conditions.push({name:'工况'+(state.conditions.length+1),water:false,saturated:false,anchors:false,surcharge:false,seismic:false,kh:0});renderConditions();};
+  $('btnApplySlip').onclick=function(){state.model.fixedSlip=parsePoints($('slipText').value);renderSlip();renderTree();draw();};
+  $('btnClearSlip').onclick=function(){state.model.fixedSlip=[];renderSlip();renderTree();draw();};
+  ['targetFsTop','targetFs'].forEach(function(id){$(id).onchange=function(){state.settings.targetFs=num(this.value,1.35);$('targetFsTop').value=state.settings.targetFs;$('targetFs').value=state.settings.targetFs;renderSummary();};});
+  ['methodTop','methodSel'].forEach(function(id){$(id).onchange=function(){state.settings.method=this.value;$('methodTop').value=this.value;$('methodSel').value=this.value;};});
+  $('normSel').onchange=function(){state.settings.norm=this.value;};
+  $('sliceCount').onchange=function(){state.settings.slices=clamp(Math.round(num(this.value,30)),10,120);this.value=state.settings.slices;};
+  $('sliceWidth').onchange=function(){var v=num(this.value,0);state.settings.sliceW=v>0?v:null;this.value=v>0?v:0;};
+  $('gridCx').onchange=function(){state.settings.gCx=clamp(Math.round(num(this.value,9)),3,30);this.value=state.settings.gCx;};
+  $('gridCy').onchange=function(){state.settings.gCy=clamp(Math.round(num(this.value,8)),3,30);this.value=state.settings.gCy;};
+  $('gridR').onchange=function(){state.settings.gR=clamp(Math.round(num(this.value,14)),3,40);this.value=state.settings.gR;};
+  $('slipDir').onchange=function(){state.settings.dir=this.value;};
+  $('gammaW').onchange=function(){state.settings.gammaW=num(this.value,9.81);};
+  $('searchXMin').onchange=function(){state.settings.xMin=this.value===''?null:num(this.value);};
+  $('searchXMax').onchange=function(){state.settings.xMax=this.value===''?null:num(this.value);};
+  $('btnRun').onclick=function(){runAll();};
+  $('btnAbort').onclick=function(){state.abort=true;toast('正在中止…');};
+  $('btnReport').onclick=showReport;$('btnCloseReport').onclick=function(){$('reportModal').style.display='none';};
+  $('btnExportDocx').onclick=exportDocx;$('btnExportPdf').onclick=exportPdf;$('btnExportDxf').onclick=exportDXF;$('btnExportCsv').onclick=exportCSV;$('btnExportJson').onclick=exportJSON;
+  $('toolPan').onclick=function(){setTool('pan');};$('toolAnchor').onclick=function(){setTool('anchor');};$('toolWater').onclick=function(){setTool('water');};
+  $('toolLoadU').onclick=function(){setTool('loadU');};$('toolLoadP').onclick=function(){setTool('loadP');};
+  $('btnFinishWater').onclick=finishWater;$('btnCancelDraw').onclick=function(){state.drawPts=[];state.loadPreview=null;setTool('pan');};
+  $('btnSnap').onclick=function(){state.snap=!state.snap;this.textContent=state.snap?'捕捉: 开':'捕捉: 关';this.classList.toggle('active',state.snap);draw();};
+  $('toolFit').onclick=fitView;
+  $('btnToggleRight').onclick=function(){$('rightPanel').classList.toggle('open');};$('btnCloseRight').onclick=function(){$('rightPanel').classList.remove('open');};
+  document.querySelectorAll('.tab-btn').forEach(function(btn){btn.onclick=function(){document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active');});document.querySelectorAll('.tab-pane').forEach(function(p){p.classList.remove('active');});btn.classList.add('active');$(btn.dataset.tab).classList.add('active');};});
+  document.querySelectorAll('.result-tabs button').forEach(function(btn){btn.onclick=function(){document.querySelectorAll('.result-tabs button').forEach(function(b){b.classList.remove('active');});btn.classList.add('active');state.resultTab=btn.dataset.rtab;renderResult();};});
+  var wxModal=$('wxModal');
+  function openWxCard(){if(wxModal)wxModal.style.display='flex';}
+  function closeWxCard(){if(wxModal)wxModal.style.display='none';}
+  if($('btnWxCard'))$('btnWxCard').onclick=openWxCard;
+  if($('btnWxQr'))$('btnWxQr').onclick=openWxCard;
+  if($('btnCloseWx'))$('btnCloseWx').onclick=closeWxCard;
+  if($('btnCloseWx2'))$('btnCloseWx2').onclick=closeWxCard;
+  if(wxModal)wxModal.onclick=function(e){if(e.target===wxModal)closeWxCard();};
+  if($('btnCopyWx'))$('btnCopyWx').onclick=function(){
+    var name='山边拾记';
+    function ok(){toast('已复制公众号名称「'+name+'」，打开微信搜索关注即可');}
+    function fallback(){
+      try{
+        var ta=document.createElement('textarea');ta.value=name;ta.style.position='fixed';ta.style.opacity='0';
+        document.body.appendChild(ta);ta.select();
+        var done=document.execCommand&&document.execCommand('copy');
+        if(ta.remove)ta.remove();
+        if(done)ok();else toast('请打开微信搜索公众号「'+name+'」关注');
+      }catch(err){toast('请打开微信搜索公众号「'+name+'」关注');}
+    }
+    if(typeof navigator!=='undefined'&&navigator.clipboard&&navigator.clipboard.writeText){
+      try{navigator.clipboard.writeText(name).then(ok,fallback);}catch(err){fallback();}
+    }else fallback();
+  };
+  window.addEventListener('keydown',function(e){if((e.key==='Escape'||e.key==='Esc')&&wxModal&&wxModal.style.display==='flex')closeWxCard();});
+  window.addEventListener('resize',function(){resizeCanvas();if(!state.view.ready)fitView();});
+}
+function init(){
+  state.conditions=[{name:'天然工况',water:false,saturated:false,anchors:true,surcharge:true,seismic:false,kh:0},{name:'饱和工况',water:false,saturated:true,anchors:true,surcharge:true,seismic:false,kh:0}];
+  state.settings.dir=detectSlopeDir(state.model);
+  renderMethodSelects();renderLayers();bindEvents();bindCanvas();setTool('pan');renderAll();resizeCanvas();fitView();
+  /* 首帧布局可能尚未稳定（隐藏面板/窄窗口/嵌入预览）：稍后若仍不可用则补一次自适应 */
+  setTimeout(function(){if(!state.view.ready){resizeCanvas();fitView();}},80);
+}
+/* ============================ 自检 API ============================ */
+API.parseDXF=parseDXF;API.buildSlices=buildSlices;API.solveMethod=solveMethod;API.searchCircle=searchCircle;API.runAll=runAll;API.renderAll=renderAll;API.buildReport=buildReport;API.buildReportHTML=buildReportHTML;API.buildReportFigures=buildReportFigures;API.reportToDocx=reportToDocx;API.reportToJPEGs=reportToJPEGs;API.buildPDF=buildPDF;API.applyLayerMap=applyLayerMap;API.autoEntityRoles=autoEntityRoles;API.deriveGroundFromPolys=deriveGroundFromPolys;API.snapPoint=snapPoint;API.defaultModel=defaultModel;API.defaultSettings=defaultSettings;API.defaultSoils=defaultSoils;API.METHODS=METHODS;API.state=state;
+API.buildModelDXF=buildModelDXF;API.loadBarHeight=loadBarHeight;API.heightToLoadQ=heightToLoadQ;API.hitHandle=hitHandle;API.autoSearchBox=autoSearchBox;API.modelBaseY=modelBaseY;API.envelopeY=envelopeY;API.groundFromOutline=groundFromOutline;API.bandsFromOutline=bandsFromOutline;API.blueFromACI=blueFromACI;API.blueFromTrue=blueFromTrue;API.roleOptions=roleOptions;API.setTool=setTool;API.renderLoads=renderLoads;API.renderLayers=renderLayers;
+API.selfTest=function(){
+  var m=defaultModel(),slip={type:'circle',cx:30,cy:30,r:35,xMin:0,xMax:42},pack=buildSlices(m,slip,{xMin:0,xMax:42,n:30});
+  return {sliceCount:pack?pack.slices.length:0,methods:METHODS.map(function(x){return {id:x.id,Fs:solveMethod(pack?pack.slices:[],x.id).Fs};})};
+};
+if(typeof window!=='undefined')window.SlopeTool=API;
+if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();}
+})();
+</script>
+</body>
+</html>
