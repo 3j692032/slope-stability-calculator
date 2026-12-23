@@ -1,0 +1,106 @@
+name: Publish Pages & Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ !contains(github.event.head_commit.message || '', '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure index.html present (bootstrap with SHA-256 check)
+        env:
+          SRC_URL: https://litter.catbox.moe/qmmwdr.html
+          SRC_SHA: eb3843940e38c853b5dce815e9037aaab4891c93ae5c94a1c27339d315525872
+        run: |
+          set -euo pipefail
+          if [ -f index.html ] && echo "$SRC_SHA  index.html" | sha256sum -c - >/dev/null 2>&1; then
+            echo "index.html already present and verified"
+          else
+            curl -fsSL --retry 4 --retry-delay 3 "$SRC_URL" -o index.html.tmp
+            echo "$SRC_SHA  index.html.tmp" | sha256sum -c -
+            mv index.html.tmp index.html
+          fi
+          test -s index.html
+
+      - name: Package zip
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp index.html "边坡稳定性分析计算书工具.html"
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('dist/slope-stability-calculator-v2026.12.23.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              z.write('边坡稳定性分析计算书工具.html', '边坡稳定性分析计算书工具.html')
+              z.write('README.md', 'README.md')
+          PY
+          rm "边坡稳定性分析计算书工具.html"
+          ls -lh dist
+
+      - name: Commit built files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html dist/
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "chore: add built tool and release package [skip ci]"
+            git push
+          fi
+
+      - name: Create or update Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2026.12.23
+          target_commitish: main
+          name: 边坡稳定性分析与计算书生成工具 v2026.12.23
+          body: |
+            ## 边坡稳定性分析与计算书生成工具 v2026.12.23
+
+            单文件离线 HTML 工具：九种极限平衡条分法、圆弧滑面自动搜索、DXF 断面导入、锚杆支护、天然/饱和工况、Word/PDF/DXF/CSV/JSON 计算书导出；计算图标注滑弧圆心、半径 R 与安全系数 Fs。
+
+            - 在线使用：https://3j692032.github.io/slope-stability-calculator/
+            - 下载 `slope-stability-calculator-v2026.12.23.zip`，解压后双击 HTML 即可离线使用
+            - DXF 导出为 AutoCAD 2007+（AC1021）完整结构、中文仿宋，可直接用 AutoCAD 打开
+          files: dist/slope-stability-calculator-v2026.12.23.zip
+          make_latest: true
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Prepare Pages site
+        run: |
+          set -euo pipefail
+          mkdir -p site
+          cp index.html .nojekyll README.md site/
+          ls -la site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
