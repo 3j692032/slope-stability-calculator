@@ -1,5 +1,6 @@
 name: Publish Pages & Release
 
+# Triggers on main pushes; Pages source must be 'GitHub Actions'.
 on:
   push:
     branches: [main]
